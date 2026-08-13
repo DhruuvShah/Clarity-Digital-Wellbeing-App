@@ -1,0 +1,36 @@
+export interface BrowserTab {
+  name: string;
+  url: string;
+  iconUrl: string;
+  timeSpentMs: number;
+  notifications?: number;
+  limitMs?: number;
+}
+
+export interface AppUsage {
+  id: string;
+  name: string;
+  category: string;
+  iconUrl: string; // clearbit or equivalent url
+  timeSpentMs: number;
+  openCount: number;
+  notifications: number;
+  limitMs?: number;
+  tabs?: BrowserTab[];
+}
+
+export interface DailyUsage {
+  date: string;
+  fullDate: Date;
+  totalTimeMs: number;
+  apps: AppUsage[];
+  feelingLog?: string;
+}
+
+export type ViewState = 
+  | 'dashboard' 
+  | 'usage-detail' 
+  | 'timers' 
+  | 'bedtime-focus' 
+  | 'recap' 
+  | 'architecture';
