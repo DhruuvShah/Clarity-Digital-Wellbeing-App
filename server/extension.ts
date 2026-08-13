@@ -34,7 +34,15 @@ extensionRouter.post("/track", async (req: Request, res: Response) => {
     return res.status(400).json({ error: "browserName, domain, and a positive bytes value are required" });
   }
 
-  const appId = String(browserName).toLowerCase().replace(/\s+/g, "-");
+  // Must match the Windows process name the OS activity tracker uses as its
+  // app id (see server/tracker.ts) so browser tab/data-usage reports land on
+  // the same app entry as the browser's own desktop screen time, instead of
+  // creating a second, disconnected "app" for the same browser.
+  const BROWSER_PROCESS_IDS: Record<string, string> = {
+    "Google Chrome": "chrome",
+    "Microsoft Edge": "msedge",
+  };
+  const appId = BROWSER_PROCESS_IDS[browserName] || String(browserName).toLowerCase().replace(/\s+/g, "-");
   const { dateKey, label, fullDate } = todayKeyAndLabel();
 
   await DailyUsageModel.updateOne(

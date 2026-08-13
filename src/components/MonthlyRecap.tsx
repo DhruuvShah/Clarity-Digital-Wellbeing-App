@@ -29,6 +29,7 @@ import {
 import { cn } from '../utils';
 import { formatDuration } from '../data';
 import { useHistoricalData } from '../db';
+import { useDailyGoal } from '../hooks/useDailyGoal';
 import { PageTransition } from "./PageTransition";
 import { EmptyState } from "./EmptyState";
 
@@ -62,7 +63,7 @@ function ShareButton({ onClick }: { onClick: () => void }) {
 
 const CARDS = [
   { id: 'highlights', label: 'Clarity Highlights' },
-  { id: 'score', label: 'Focus Score' },
+  { id: 'score', label: 'Daily Average' },
   { id: 'activity', label: 'Focus Activity' },
   { id: 'streak', label: 'Focus Streak' },
   { id: 'where', label: 'Where you Focus' },
@@ -72,6 +73,7 @@ const CARDS = [
 
 export function MonthlyRecap() {
   const { data: history } = useHistoricalData();
+  const [dailyGoalMs] = useDailyGoal();
   const isFreshInstall = history.length === 0 || history.every((h) => h.apps.length === 0);
 
   // Real aggregates derived from tracked history, replacing what used to
@@ -80,6 +82,8 @@ export function MonthlyRecap() {
   const uniqueAppCount = new Set(history.flatMap((d) => d.apps.map((a) => a.id))).size;
   const averageDailyMs = history.length > 0 ? totalScreenTimeMs / history.length : 0;
   const dailyStreak = history.length;
+  const daysUnderGoal = history.filter((d) => d.totalTimeMs <= dailyGoalMs).length;
+  const winRatePercent = history.length > 0 ? Math.round((daysUnderGoal / history.length) * 100) : 0;
 
   const appTotals = new Map<string, { name: string; ms: number }>();
   history.forEach((d) => {
@@ -88,8 +92,19 @@ export function MonthlyRecap() {
       appTotals.set(a.id, { name: a.name, ms: (existing?.ms || 0) + a.timeSpentMs });
     });
   });
-  const topApp = [...appTotals.values()].sort((a, b) => b.ms - a.ms)[0];
+  const topAppsList = [...appTotals.values()].sort((a, b) => b.ms - a.ms);
+  const topApp = topAppsList[0];
   const topAppPercent = topApp && totalScreenTimeMs > 0 ? Math.round((topApp.ms / totalScreenTimeMs) * 100) : 0;
+
+  // Time spent inside browser tabs is a subset of the owning browser app's
+  // own timeSpentMs (not a separate bucket), so "desktop" here means
+  // screen time outside any tracked browser tab.
+  const totalTabTimeMs = history.reduce(
+    (sum, d) => sum + d.apps.reduce((s, a) => s + (a.tabs?.reduce((ts, t) => ts + t.timeSpentMs, 0) || 0), 0),
+    0,
+  );
+  const browserSharePercent = totalScreenTimeMs > 0 ? Math.round((totalTabTimeMs / totalScreenTimeMs) * 100) : 0;
+  const desktopSharePercent = totalScreenTimeMs > 0 ? 100 - browserSharePercent : 0;
 
   const [activeTab, setActiveTab] = useState<'usage' | 'profile' | 'trends'>('usage');
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -211,23 +226,23 @@ export function MonthlyRecap() {
       pdf.text(app.pct, 120, y);
     });
 
-    // Section 3: Focus Profile (right side)
+    // Section 3: Usage Summary (right side)
     const profileX = w / 2 + 6;
     pdf.setFontSize(10);
     pdf.setFont('helvetica', 'bold');
     pdf.setTextColor(textMain);
-    pdf.text('Focus Profile', profileX, tableY);
+    pdf.text('Usage Summary', profileX, tableY);
 
     pdf.setFillColor(cardBg);
     pdf.roundedRect(profileX, tableY + 4, w / 2 - 18, 64, 3, 3, 'F');
 
     const profileItems = [
-      { label: 'Persona', value: 'System Architect' },
-      { label: 'Focus Style', value: 'Sustained Engineering Flow' },
-      { label: 'Primary Tool', value: 'VS Code (91% active time)' },
-      { label: 'Distractions Blocked', value: '2,977 this month' },
-      { label: 'Peak Focus Window', value: 'Monday at 12 p.m.' },
-      { label: 'Deep Work Ratio', value: '91% of total screen time' },
+      { label: 'Top App', value: topApp ? topApp.name : 'No data yet' },
+      { label: 'Top App Share', value: topApp ? `${topAppPercent}% of tracked time` : '—' },
+      { label: 'Days Tracked', value: `${dailyStreak} ${dailyStreak === 1 ? 'day' : 'days'}` },
+      { label: 'Days Under Daily Goal', value: `${winRatePercent}% (${daysUnderGoal}/${dailyStreak})` },
+      { label: 'Desktop vs Browser', value: `${desktopSharePercent}% / ${browserSharePercent}%` },
+      { label: 'Average Daily Time', value: formatDuration(averageDailyMs) },
     ];
 
     profileItems.forEach((item, i) => {
@@ -242,18 +257,21 @@ export function MonthlyRecap() {
       pdf.text(item.value, profileX + 55, y);
     });
 
-    // Section 4: Weekly Trends (bottom)
+    // Section 4: Top Apps by Share (bottom)
     const trendsY = 152;
     pdf.setFontSize(10);
     pdf.setFont('helvetica', 'bold');
     pdf.setTextColor(textMain);
-    pdf.text('Weekly Trends', 12, trendsY);
+    pdf.text('Top Apps by Share', 12, trendsY);
 
-    const trends = [
-      { label: 'Deep Work', pct: 91, color: blue },
-      { label: 'Entertainment', pct: 8, color: '#fbbc04' },
-      { label: 'App Switches', pct: 1, color: '#ea4335' },
-    ];
+    const trendColors = [blue, '#fbbc04', '#ea4335'];
+    const trends = topApps.slice(0, 3).length > 0
+      ? topApps.slice(0, 3).map((a, i) => ({
+          label: a.name,
+          pct: totalScreenTimeMs > 0 ? Math.round((a.ms / totalScreenTimeMs) * 100) : 0,
+          color: trendColors[i],
+        }))
+      : [{ label: 'No data yet', pct: 0, color: blue }];
 
     trends.forEach((trend, i) => {
       const y = trendsY + 8 + i * 12;
@@ -443,20 +461,20 @@ export function MonthlyRecap() {
         </div>
         <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8 text-center">Clarity Highlights</h2>
         <div className="grid grid-cols-2 gap-4 w-full max-w-md">
-          <div className="bg-[#27272a] rounded-3xl p-6 text-center border border-zinc-700/50"><div className="text-4xl md:text-5xl font-display font-bold text-white mb-2">142h</div><div className="text-xs font-bold tracking-widest text-zinc-400 uppercase">Total Screen Time</div></div>
-          <div className="bg-[#27272a] rounded-3xl p-6 text-center border border-zinc-700/50"><div className="text-4xl md:text-5xl font-display font-bold text-white mb-2">27</div><div className="text-xs font-bold tracking-widest text-zinc-400 uppercase">Apps Used</div></div>
+          <div className="bg-[#27272a] rounded-3xl p-6 text-center border border-zinc-700/50"><div className="text-4xl md:text-5xl font-display font-bold text-white mb-2">{formatDuration(totalScreenTimeMs)}</div><div className="text-xs font-bold tracking-widest text-zinc-400 uppercase">Total Screen Time</div></div>
+          <div className="bg-[#27272a] rounded-3xl p-6 text-center border border-zinc-700/50"><div className="text-4xl md:text-5xl font-display font-bold text-white mb-2">{uniqueAppCount}</div><div className="text-xs font-bold tracking-widest text-zinc-400 uppercase">Apps Used</div></div>
         </div>
       </div>,
       <div key="1" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col justify-between items-center text-center">
         <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
-          <div className="flex items-center gap-2"><Award className="w-4 h-4 text-google-blue" /><span>FOCUS SCORE</span></div>
+          <div className="flex items-center gap-2"><Award className="w-4 h-4 text-google-blue" /><span>DAILY AVERAGE</span></div>
           <span>Clarity.app</span>
         </div>
-        <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8">How focused are you?</h2>
+        <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8">Your average day</h2>
         <div className="bg-[#27272a] rounded-3xl p-10 relative z-10 w-full max-w-md border border-zinc-700/50">
-          <div className="text-7xl font-display font-bold text-white mb-2">104</div>
-          <div className="text-sm font-bold tracking-widest text-zinc-400 uppercase">Focus Index Score</div>
-          <div className="mt-6 inline-flex items-center px-4 py-1.5 rounded-full bg-google-blue/10 border border-google-blue/20 text-google-blue text-xs font-bold uppercase tracking-wider">Top 2%</div>
+          <div className="text-7xl font-display font-bold text-white mb-2">{formatDuration(averageDailyMs)}</div>
+          <div className="text-sm font-bold tracking-widest text-zinc-400 uppercase">Average Screen Time / Day</div>
+          <div className="mt-6 inline-flex items-center px-4 py-1.5 rounded-full bg-google-blue/10 border border-google-blue/20 text-google-blue text-xs font-bold uppercase tracking-wider">{dailyStreak} Days Tracked</div>
         </div>
       </div>,
       <div key="2" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col items-center">
@@ -473,9 +491,11 @@ export function MonthlyRecap() {
               ))}
             </div>
             <div className="flex flex-col flex-1">
-              <div className="flex justify-between text-xs text-zinc-400 font-medium mb-2 w-full pr-8 pl-2"><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span></div>
+              <div className="flex justify-between text-xs text-zinc-400 font-medium mb-2 w-full pr-8 pl-2">
+                {monthLabels.slice(-5).map((ml) => <span key={ml.label + ml.weekIndex}>{ml.label}</span>)}
+              </div>
               <div className="flex gap-1.5">
-                {Array.from({ length: 22 }).map((_, weekIndex) => (
+                {Array.from({ length: totalWeeks }).map((_, weekIndex) => (
                   <div key={weekIndex} className="flex flex-col gap-1.5">
                     {Array.from({ length: 7 }).map((_, dayIndex) => {
                       const item = heatmapData[weekIndex * 7 + dayIndex];
@@ -497,8 +517,8 @@ export function MonthlyRecap() {
         </div>
         <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8">Focus Streak</h2>
         <div className="bg-[#27272a] rounded-3xl p-10 relative z-10 w-full max-w-md border border-zinc-700/50">
-          <div className="text-7xl font-display font-bold text-google-yellow mb-2">14</div>
-          <div className="text-sm font-bold tracking-widest text-zinc-400 uppercase">Days in a row</div>
+          <div className="text-7xl font-display font-bold text-google-yellow mb-2">{dailyStreak}</div>
+          <div className="text-sm font-bold tracking-widest text-zinc-400 uppercase">Days Tracked</div>
         </div>
       </div>,
       <div key="4" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col items-center">
@@ -508,16 +528,23 @@ export function MonthlyRecap() {
         </div>
         <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8 text-center">Where you Focus</h2>
         <div className="bg-[#27272a] rounded-3xl p-8 relative z-10 w-full max-w-md space-y-6 border border-zinc-700/50">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-3xl bg-[#18181b] flex items-center justify-center text-google-blue"><Code className="w-6 h-6" /></div>
-            <div className="flex-1 text-left"><div className="text-lg font-bold text-white">Development</div><div className="h-4 mt-2 bg-[#18181b] rounded-full overflow-hidden"><div className="w-[91%] h-full bg-google-blue rounded-full" /></div></div>
-            <div className="text-lg font-bold text-white">91%</div>
-          </div>
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-3xl bg-[#18181b] flex items-center justify-center text-google-yellow"><Film className="w-6 h-6" /></div>
-            <div className="flex-1 text-left"><div className="text-lg font-bold text-white">Entertainment</div><div className="h-4 mt-2 bg-[#18181b] rounded-full overflow-hidden"><div className="w-[8%] h-full bg-google-yellow rounded-full" /></div></div>
-            <div className="text-lg font-bold text-white">8%</div>
-          </div>
+          {topAppsList.length > 0 ? (
+            topAppsList.slice(0, 2).map((a, i) => {
+              const pct = totalScreenTimeMs > 0 ? Math.round((a.ms / totalScreenTimeMs) * 100) : 0;
+              const Icon = i === 0 ? Code : Film;
+              const color = i === 0 ? 'text-google-blue' : 'text-google-yellow';
+              const barColor = i === 0 ? 'bg-google-blue' : 'bg-google-yellow';
+              return (
+                <div key={a.name} className="flex items-center gap-4">
+                  <div className={cn('w-12 h-12 rounded-3xl bg-[#18181b] flex items-center justify-center', color)}><Icon className="w-6 h-6" /></div>
+                  <div className="flex-1 text-left"><div className="text-lg font-bold text-white">{a.name}</div><div className="h-4 mt-2 bg-[#18181b] rounded-full overflow-hidden"><div className={cn('h-full rounded-full', barColor)} style={{ width: `${pct}%` }} /></div></div>
+                  <div className="text-lg font-bold text-white">{pct}%</div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="text-sm text-zinc-400 text-center py-4">No usage data yet</div>
+          )}
         </div>
       </div>,
       <div key="5" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col items-center">
@@ -529,13 +556,13 @@ export function MonthlyRecap() {
         <div className="bg-[#27272a] rounded-3xl p-8 relative z-10 w-full max-w-md space-y-6 border border-zinc-700/50">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-3xl bg-[#18181b] flex items-center justify-center text-google-blue"><Smartphone className="w-6 h-6" /></div>
-            <div className="flex-1 text-left"><div className="text-lg font-bold text-white">Desktop Applications</div><div className="h-4 mt-2 bg-[#18181b] rounded-full overflow-hidden"><div className="w-[65%] h-full bg-google-blue rounded-full" /></div></div>
-            <div className="text-lg font-bold text-white">65%</div>
+            <div className="flex-1 text-left"><div className="text-lg font-bold text-white">Desktop Applications</div><div className="h-4 mt-2 bg-[#18181b] rounded-full overflow-hidden"><div className="h-full bg-google-blue rounded-full" style={{ width: `${desktopSharePercent}%` }} /></div></div>
+            <div className="text-lg font-bold text-white">{desktopSharePercent}%</div>
           </div>
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-3xl bg-[#18181b] flex items-center justify-center text-google-yellow"><Globe className="w-6 h-6" /></div>
-            <div className="flex-1 text-left"><div className="text-lg font-bold text-white">Browser Activity</div><div className="h-4 mt-2 bg-[#18181b] rounded-full overflow-hidden"><div className="w-[35%] h-full bg-google-yellow rounded-full" /></div></div>
-            <div className="text-lg font-bold text-white">35%</div>
+            <div className="flex-1 text-left"><div className="text-lg font-bold text-white">Browser Activity</div><div className="h-4 mt-2 bg-[#18181b] rounded-full overflow-hidden"><div className="h-full bg-google-yellow rounded-full" style={{ width: `${browserSharePercent}%` }} /></div></div>
+            <div className="text-lg font-bold text-white">{browserSharePercent}%</div>
           </div>
         </div>
       </div>,
@@ -548,11 +575,25 @@ export function MonthlyRecap() {
         <div className="bg-[#27272a] rounded-3xl p-8 relative z-10 w-full max-w-md space-y-6 border border-zinc-700/50">
           <div className="flex gap-4 text-left items-start">
             <div className="w-10 h-10 rounded-full bg-google-red/20 text-google-red flex items-center justify-center shrink-0"><AlertCircle className="w-5 h-5" /></div>
-            <div><div className="text-lg font-bold text-white mb-1">High Entertainment Time</div><div className="text-sm text-zinc-400">You spent over 15 hours on entertainment apps during focus hours this month.</div></div>
+            <div>
+              <div className="text-lg font-bold text-white mb-1">Daily Goal Adherence</div>
+              <div className="text-sm text-zinc-400">
+                {dailyStreak - daysUnderGoal > 0
+                  ? `You went over your ${formatDuration(dailyGoalMs)} daily goal on ${dailyStreak - daysUnderGoal} of ${dailyStreak} tracked days.`
+                  : `You stayed under your ${formatDuration(dailyGoalMs)} daily goal on every tracked day. Nice work!`}
+              </div>
+            </div>
           </div>
           <div className="flex gap-4 text-left items-start">
             <div className="w-10 h-10 rounded-full bg-google-yellow/20 text-google-yellow flex items-center justify-center shrink-0"><AlertCircle className="w-5 h-5" /></div>
-            <div><div className="text-lg font-bold text-white mb-1">Weekend Focus Streak</div><div className="text-sm text-zinc-400">Your longest streak broke early on weekends. Consistency over volume!</div></div>
+            <div>
+              <div className="text-lg font-bold text-white mb-1">Most Used App</div>
+              <div className="text-sm text-zinc-400">
+                {topApp
+                  ? `${topApp.name} made up ${topAppPercent}% of your total tracked screen time.`
+                  : 'No usage data yet to analyze.'}
+              </div>
+            </div>
           </div>
         </div>
       </div>,
@@ -683,17 +724,17 @@ export function MonthlyRecap() {
               </div>
             </div>
 
-            {/* Focus Score Card */}
+            {/* Days Under Goal Card */}
             <div className="bg-google-blue rounded-3xl p-8 relative overflow-hidden shadow-xs flex flex-col justify-between group text-white">
               <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl transform translate-x-1/2 -translate-y-1/2" />
               <h2 className="text-xl font-bold text-white mb-6 relative z-10 flex items-center gap-2 font-display">
                 <Award className="w-5 h-5" />
-                Focus Score
+                Days Under Goal
               </h2>
               <div className="bg-surface rounded-3xl p-6 flex flex-col items-center justify-center relative z-10 shadow-xs border border-border">
-                <div className="text-5xl font-display text-text-main font-bold mt-2 mb-2">104</div>
-                <div className="text-[10px] font-bold tracking-widest text-text-muted uppercase">Focus Index</div>
-                <span className="mt-3 text-xs font-bold text-google-green bg-google-green/10 px-3 py-1 rounded-full border border-google-green/20">Top 2% Overall</span>
+                <div className="text-5xl font-display text-text-main font-bold mt-2 mb-2">{winRatePercent}%</div>
+                <div className="text-[10px] font-bold tracking-widest text-text-muted uppercase">Of Tracked Days</div>
+                <span className="mt-3 text-xs font-bold text-google-green bg-google-green/10 px-3 py-1 rounded-full border border-google-green/20">{daysUnderGoal}/{dailyStreak} Days</span>
               </div>
             </div>
 
@@ -808,38 +849,36 @@ export function MonthlyRecap() {
               </div>
             </div>
 
-            {/* Weekly Trends */}
+            {/* Top Apps by Share */}
             <div className="bg-surface border border-border rounded-3xl p-8 shadow-xs">
               <div className="flex items-center gap-2 mb-6">
                 <TrendingUp className="w-5 h-5 text-google-blue" />
-                <h2 className="text-xl font-bold text-text-main font-display">Weekly Trends</h2>
+                <h2 className="text-xl font-bold text-text-main font-display">Top Apps by Share</h2>
               </div>
-              <div className="space-y-6">
-                <div>
-                  <div className="flex items-center justify-between text-sm font-bold text-text-main mb-2">
-                    <span>Deep Work</span><span className="text-google-blue font-mono">91%</span>
-                  </div>
-                  <div className="h-3 rounded-full bg-bg overflow-hidden border border-border">
-                    <div className="h-full w-[91%] bg-google-blue rounded-full" />
-                  </div>
+              {topAppsList.length > 0 ? (
+                <div className="space-y-6">
+                  {topAppsList.slice(0, 3).map((a, i) => {
+                    const pct = totalScreenTimeMs > 0 ? Math.round((a.ms / totalScreenTimeMs) * 100) : 0;
+                    const color = [
+                      { text: 'text-google-blue', bg: 'bg-google-blue' },
+                      { text: 'text-google-yellow', bg: 'bg-google-yellow' },
+                      { text: 'text-google-red', bg: 'bg-google-red' },
+                    ][i];
+                    return (
+                      <div key={a.name}>
+                        <div className="flex items-center justify-between text-sm font-bold text-text-main mb-2">
+                          <span>{a.name}</span><span className={cn(color.text, 'font-mono')}>{pct}%</span>
+                        </div>
+                        <div className="h-3 rounded-full bg-bg overflow-hidden border border-border">
+                          <div className={cn('h-full rounded-full', color.bg)} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <div>
-                  <div className="flex items-center justify-between text-sm font-bold text-text-main mb-2">
-                    <span>Entertainment</span><span className="text-google-yellow font-mono">8%</span>
-                  </div>
-                  <div className="h-3 rounded-full bg-bg overflow-hidden border border-border">
-                    <div className="h-full w-[8%] bg-google-yellow rounded-full" />
-                  </div>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between text-sm font-bold text-text-main mb-2">
-                    <span>App Switches</span><span className="text-google-red font-mono">1%</span>
-                  </div>
-                  <div className="h-3 rounded-full bg-bg overflow-hidden border border-border">
-                    <div className="h-full w-[1%] bg-google-red rounded-full" />
-                  </div>
-                </div>
-              </div>
+              ) : (
+                <div className="text-sm text-text-muted font-medium">No usage data yet</div>
+              )}
             </div>
           </div>
         ) : activeTab === 'profile' ? (
@@ -847,10 +886,12 @@ export function MonthlyRecap() {
             {/* Desktop Focus Persona Hero Card */}
             <div className="bg-surface border border-border rounded-3xl p-8 shadow-xs relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
               <div className="max-w-2xl relative z-10">
-                <span className="text-[10px] font-bold tracking-widest uppercase text-google-blue">DESKTOP FOCUS PERSONA</span>
-                <h2 className="text-3xl md:text-4xl font-display text-text-main font-bold mt-1 mb-3">System Architect</h2>
+                <span className="text-[10px] font-bold tracking-widest uppercase text-google-blue">USAGE SUMMARY</span>
+                <h2 className="text-3xl md:text-4xl font-display text-text-main font-bold mt-1 mb-3">{topApp ? topApp.name : 'Getting Started'}</h2>
                 <p className="text-sm text-text-muted leading-relaxed">
-                  Your desktop telemetry highlights extended deep work blocks in software engineering tools, maintaining high focus stability with minimal context switching. You excel at sustained coding sessions in VS Code, with Clarity shielding you from background distraction drift during peak productivity windows.
+                  {topApp
+                    ? `${topApp.name} is your most-used app, accounting for ${topAppPercent}% of your ${formatDuration(totalScreenTimeMs)} total tracked screen time across ${uniqueAppCount} unique apps over ${dailyStreak} tracked day${dailyStreak === 1 ? '' : 's'}.`
+                    : 'Once Clarity has tracked some activity, a summary of your usage will show up here.'}
                 </p>
               </div>
               <div className="w-24 h-24 rounded-2xl bg-google-blue/10 border border-google-blue/20 flex items-center justify-center shrink-0">
@@ -861,8 +902,8 @@ export function MonthlyRecap() {
             {/* Grid of Persona Productivity Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="bg-surface border border-border rounded-3xl p-6 shadow-xs flex flex-col justify-between">
-                <h3 className="text-2xl font-display text-text-main font-bold">“In the flow”</h3>
-                <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase mt-6">FOCUS MOTTO</span>
+                <h3 className="text-2xl font-display text-text-main font-bold">{formatDuration(averageDailyMs)}</h3>
+                <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase mt-6">AVERAGE DAILY TIME</span>
               </div>
 
               <div className="bg-surface border border-border rounded-3xl p-6 shadow-xs flex flex-col justify-between">
@@ -899,26 +940,26 @@ export function MonthlyRecap() {
             <div className="bg-surface border border-border rounded-3xl p-6 shadow-xs">
               <div className="flex items-center gap-2 text-text-muted mb-3">
                 <Layers className="w-4 h-4 text-google-blue" />
-                <h3 className="text-sm font-bold uppercase tracking-wide">Trend Summary</h3>
+                <h3 className="text-sm font-bold uppercase tracking-wide">Days Under Goal</h3>
               </div>
-              <div className="text-4xl font-display text-text-main font-bold">+12%</div>
-              <div className="mt-4 text-xs text-text-muted font-bold">More focus time this week</div>
+              <div className="text-4xl font-display text-text-main font-bold">{winRatePercent}%</div>
+              <div className="mt-4 text-xs text-text-muted font-bold">{daysUnderGoal} of {dailyStreak} tracked days under your daily goal</div>
             </div>
             <div className="bg-surface border border-border rounded-3xl p-6 shadow-xs">
               <div className="flex items-center gap-2 text-text-muted mb-3">
                 <Globe className="w-4 h-4 text-google-green" />
-                <h3 className="text-sm font-bold uppercase tracking-wide">Best Focus Window</h3>
+                <h3 className="text-sm font-bold uppercase tracking-wide">Top App Share</h3>
               </div>
-              <div className="text-4xl font-display text-text-main font-bold">9–11 AM</div>
-              <div className="mt-4 text-xs text-text-muted font-bold">Most consistent deep work zone</div>
+              <div className="text-4xl font-display text-text-main font-bold">{topApp ? `${topAppPercent}%` : '—'}</div>
+              <div className="mt-4 text-xs text-text-muted font-bold">{topApp ? `${topApp.name} of total tracked time` : 'No usage data yet'}</div>
             </div>
             <div className="bg-surface border border-border rounded-3xl p-6 shadow-xs">
               <div className="flex items-center gap-2 text-text-muted mb-3">
                 <AlertCircle className="w-4 h-4 text-google-red" />
-                <h3 className="text-sm font-bold uppercase tracking-wide">Attention Drift</h3>
+                <h3 className="text-sm font-bold uppercase tracking-wide">Average Daily Time</h3>
               </div>
-              <div className="text-4xl font-display text-text-main font-bold">Low</div>
-              <div className="mt-4 text-xs text-text-muted font-bold">Your attention curve is improving</div>
+              <div className="text-4xl font-display text-text-main font-bold">{formatDuration(averageDailyMs)}</div>
+              <div className="mt-4 text-xs text-text-muted font-bold">Across {dailyStreak} tracked day{dailyStreak === 1 ? '' : 's'}</div>
             </div>
               </div>
             )}

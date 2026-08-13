@@ -11,8 +11,7 @@ export function useAppLimits() {
     if (saved) {
       try { return JSON.parse(saved); } catch {}
     }
-    // Initial defaults for VS Code and Google Chrome
-    return { '2': 2 * 3600 * 1000, '5': 30 * 60 * 1000 };
+    return {};
   });
 
   const [webLimits, setWebLimits] = useState<Record<string, number>>(() => {
@@ -20,8 +19,7 @@ export function useAppLimits() {
     if (saved) {
       try { return JSON.parse(saved); } catch {}
     }
-    // Initial default for youtube.com
-    return { 'youtube.com': 60 * 60 * 1000 };
+    return {};
   });
 
   useEffect(() => {

@@ -69,8 +69,8 @@ export function AppIcon({
   const [error, setError] = useState(false);
   const dims =
     size === "sm"
-      ? "w-6 h-6 rounded-xl text-[10px]"
-      : "w-10 h-10 rounded-3xl text-xs";
+      ? "w-6 h-6 rounded-lg text-[10px]"
+      : "w-10 h-10 rounded-xl text-xs";
 
   if (error || !src) {
     return (
@@ -91,7 +91,7 @@ export function AppIcon({
       onError={() => setError(true)}
       className={cn(
         dims,
-        "object-cover bg-surface border border-border p-0.5 shrink-0 shadow-sm",
+        "object-contain bg-surface border border-border p-1 shrink-0 shadow-sm",
       )}
     />
   );
@@ -529,6 +529,7 @@ export function Dashboard() {
       {selectedApp && (
         <AppDetailModal
           app={selectedApp}
+          history={history}
           onClose={() => setSelectedApp(null)}
         />
       )}

@@ -41,3 +41,13 @@ usageRouter.post("/feeling-log", requireAuth, async (req: AuthedRequest, res: Re
     res.status(500).json({ error: error.message || "Failed to save feeling log" });
   }
 });
+
+usageRouter.delete("/reset", requireAuth, async (req: AuthedRequest, res: Response) => {
+  try {
+    await DailyUsageModel.deleteMany({ userId: req.userId });
+    res.json({ ok: true });
+  } catch (error: any) {
+    console.error("Reset data error:", error);
+    res.status(500).json({ error: error.message || "Failed to reset data" });
+  }
+});

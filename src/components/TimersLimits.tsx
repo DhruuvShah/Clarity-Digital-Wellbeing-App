@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { PageTransition } from './PageTransition';
-import { baseApps, formatDuration } from '../data';
+import { formatDuration } from '../data';
 import { Clock, Plus, Trash2, X, ChevronDown, Globe, Laptop } from 'lucide-react';
 import { AppIcon } from './Dashboard';
 import { cn } from '../utils';
@@ -149,7 +149,18 @@ export function TimersLimits() {
     setNewWebHours("1");
   };
 
-  const availableApps = baseApps.filter((a) => !appLimits[a.id]);
+  // Real apps the tracker has actually seen, deduped by id — the most
+  // recent sighting wins so name/icon stay current (an app could be
+  // reinstalled/renamed between tracked days).
+  const trackedApps = new Map<string, { id: string; name: string; iconUrl: string }>();
+  history.forEach((day) => {
+    day.apps.forEach((a) => {
+      trackedApps.set(a.id, { id: a.id, name: a.name, iconUrl: a.iconUrl });
+    });
+  });
+  const allTrackedApps = [...trackedApps.values()];
+
+  const availableApps = allTrackedApps.filter((a) => !appLimits[a.id]);
   const todayApps = history[history.length - 1].apps;
   const todayTabs = todayApps.flatMap((a) => a.tabs || []);
 
@@ -239,7 +250,7 @@ export function TimersLimits() {
                 animate="visible"
                 className="space-y-3"
               >
-                {baseApps
+                {allTrackedApps
                   .filter((a) => appLimits[a.id])
                   .map((app) => {
                     const limit = appLimits[app.id];

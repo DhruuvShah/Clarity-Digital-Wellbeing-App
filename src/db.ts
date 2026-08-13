@@ -48,3 +48,11 @@ export const saveFeelingLog = async (dateKey: string, log: string) => {
     console.error('Failed to save feeling log', err);
   }
 };
+
+export const resetAllData = async () => {
+  await apiRequest('/usage/reset', { method: 'DELETE' });
+  localStorage.removeItem('clarity_app_limits');
+  localStorage.removeItem('clarity_web_limits');
+  localStorage.removeItem('daily_goal_ms');
+  window.dispatchEvent(new CustomEvent('clarity_data_changed'));
+};

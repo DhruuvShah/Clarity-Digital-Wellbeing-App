@@ -1,5 +1,4 @@
 import { useState, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
   ChevronLeft,
@@ -9,12 +8,10 @@ import {
   Download,
   Flame,
   Zap,
-  Trophy,
   Award,
   Sparkles,
   Code,
   ShieldCheck,
-  Target,
 } from 'lucide-react';
 import { toBlob, toPng } from 'html-to-image';
 import { formatDuration } from '../data';
@@ -24,15 +21,41 @@ interface ShareProfileModalProps {
   onClose: () => void;
   goalPercent: number;
   todayTotalMs: number;
+  displayName: string;
+  displayProfession: string;
+  isFreshInstall: boolean;
+  currentStreak: number;
+  totalScreenTimeMs: number;
+  winRatePercent: number;
+  uniqueAppCount: number;
+  topApp: { name: string; ms: number } | null;
+  topAppPercent: number;
+  activeAchievements: { id: string; title: string; unlocked: boolean }[];
 }
 
-export function ShareProfileModal({ onClose, goalPercent, todayTotalMs }: ShareProfileModalProps) {
+export function ShareProfileModal({
+  onClose,
+  goalPercent,
+  todayTotalMs,
+  displayName,
+  displayProfession,
+  isFreshInstall,
+  currentStreak,
+  totalScreenTimeMs,
+  winRatePercent,
+  uniqueAppCount,
+  topApp,
+  topAppPercent,
+  activeAchievements,
+}: ShareProfileModalProps) {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [copied, setCopied] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const isDark = document.documentElement.classList.contains('dark');
   const totalSlides = 6;
+
+  const shareText = `🌱 Clarity Wellbeing Profile\n👤 ${displayName} (${displayProfession})\n🔥 Streak: ${currentStreak} day${currentStreak === 1 ? '' : 's'}\n⏱ Total Screen Time: ${formatDuration(totalScreenTimeMs)}\n🏆 Top App: ${topApp ? topApp.name : 'N/A'}\n🎯 Today: ${goalPercent}% of goal`;
 
   const handleCopyImage = async () => {
     if (!cardRef.current) return;
@@ -45,9 +68,7 @@ export function ShareProfileModal({ onClose, goalPercent, todayTotalMs }: ShareP
       }
     } catch {
       // Text fallback
-      navigator.clipboard?.writeText(
-        `🌱 Clarity Wellbeing Profile\n👤 User: Dhruv Shah (Software Engineer)\n🏆 Status: Novice • LVL 1\n⚡ Focus K/D: 0.0 • Win Rate: 0%\n🔥 Streak: 0 Days\n🎯 Today: ${goalPercent}% of goal`
-      );
+      navigator.clipboard?.writeText(shareText);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -79,8 +100,10 @@ export function ShareProfileModal({ onClose, goalPercent, todayTotalMs }: ShareP
   const mutedTextClass = isDark ? 'text-zinc-400' : 'text-slate-500';
   const titleTextClass = isDark ? 'text-white' : 'text-slate-900';
 
+  const unlockedCount = activeAchievements.filter((a) => a.unlocked).length;
+
   const slides = [
-    // Slide 0: Wellbeing Highlights & Persona Header
+    // Slide 0: Wellbeing Highlights
     <div key="0" className={cn("rounded-[2.5rem] p-8 md:p-12 border shadow-2xl relative overflow-hidden flex flex-col justify-between items-center text-center", cardBgClass)}>
       <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
         <div className="flex items-center gap-2">
@@ -96,22 +119,22 @@ export function ShareProfileModal({ onClose, goalPercent, todayTotalMs }: ShareP
 
       <div className="grid grid-cols-2 gap-4 w-full max-w-md">
         <div className={cn("rounded-3xl p-6 text-center border", subCardBgClass)}>
-          <div className={cn("text-4xl md:text-5xl font-display font-bold mb-2", titleTextClass)}>0.0</div>
-          <div className={cn("text-xs font-bold tracking-widest uppercase", mutedTextClass)}>Focus Ratio</div>
+          <div className={cn("text-4xl md:text-5xl font-display font-bold mb-2", titleTextClass)}>{formatDuration(totalScreenTimeMs)}</div>
+          <div className={cn("text-xs font-bold tracking-widest uppercase", mutedTextClass)}>Total Screen Time</div>
         </div>
         <div className={cn("rounded-3xl p-6 text-center border", subCardBgClass)}>
-          <div className={cn("text-4xl md:text-5xl font-display font-bold mb-2", titleTextClass)}>0%</div>
-          <div className={cn("text-xs font-bold tracking-widest uppercase", mutedTextClass)}>Win Rate</div>
+          <div className={cn("text-4xl md:text-5xl font-display font-bold mb-2", titleTextClass)}>{winRatePercent}%</div>
+          <div className={cn("text-xs font-bold tracking-widest uppercase", mutedTextClass)}>Days Under Goal</div>
         </div>
       </div>
     </div>,
 
-    // Slide 1: Focus Persona & Level
+    // Slide 1: Identity
     <div key="1" className={cn("rounded-[2.5rem] p-8 md:p-12 border shadow-2xl relative overflow-hidden flex flex-col justify-between items-center text-center", cardBgClass)}>
       <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
         <div className="flex items-center gap-2">
           <Award className="w-4 h-4 text-google-blue" />
-          <span>DESKTOP ARCHETYPE</span>
+          <span>CLARITY PROFILE</span>
         </div>
         <span>Clarity.app</span>
       </div>
@@ -121,17 +144,17 @@ export function ShareProfileModal({ onClose, goalPercent, todayTotalMs }: ShareP
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-2", titleTextClass)}>
-        Dhruv Shah
+        {displayName}
       </h2>
-      <p className={cn("text-xs font-mono mb-8", mutedTextClass)}>@dhruv_shah • Level 1 • Software Engineer</p>
+      <p className={cn("text-xs font-mono mb-8", mutedTextClass)}>{displayProfession}</p>
 
       <div className={cn("rounded-3xl p-6 w-full max-w-md border", subCardBgClass)}>
-        <div className={cn("text-lg font-bold", titleTextClass)}>“Sustained Focus”</div>
-        <div className={cn("text-[10px] font-bold tracking-widest uppercase mt-1", mutedTextClass)}>Focus Motto</div>
+        <div className={cn("text-lg font-bold", titleTextClass)}>{currentStreak}-Day Tracking Streak</div>
+        <div className={cn("text-[10px] font-bold tracking-widest uppercase mt-1", mutedTextClass)}>Consecutive Days Tracked</div>
       </div>
     </div>,
 
-    // Slide 2: Focus Streak & Consistency
+    // Slide 2: Streak & Consistency
     <div key="2" className={cn("rounded-[2.5rem] p-8 md:p-12 border shadow-2xl relative overflow-hidden flex flex-col justify-between items-center text-center", cardBgClass)}>
       <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
         <div className="flex items-center gap-2">
@@ -142,19 +165,21 @@ export function ShareProfileModal({ onClose, goalPercent, todayTotalMs }: ShareP
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-8", titleTextClass)}>
-        Focus Streak
+        Tracking Streak
       </h2>
 
       <div className={cn("rounded-3xl p-10 w-full max-w-md border text-center", subCardBgClass)}>
-        <div className="text-7xl font-display font-bold text-google-yellow mb-2">0</div>
+        <div className="text-7xl font-display font-bold text-google-yellow mb-2">{currentStreak}</div>
         <div className={cn("text-sm font-bold tracking-widest uppercase", mutedTextClass)}>Days Active</div>
-        <div className="mt-4 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-google-yellow/10 border border-google-yellow/20 text-google-yellow text-xs font-bold uppercase tracking-wider">
-          Fresh Installation
-        </div>
+        {isFreshInstall && (
+          <div className="mt-4 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-google-yellow/10 border border-google-yellow/20 text-google-yellow text-xs font-bold uppercase tracking-wider">
+            Fresh Installation
+          </div>
+        )}
       </div>
     </div>,
 
-    // Slide 3: Primary Workspace Tool & Flow Window
+    // Slide 3: Primary Workspace Tool
     <div key="3" className={cn("rounded-[2.5rem] p-8 md:p-12 border shadow-2xl relative overflow-hidden flex flex-col justify-between items-center text-center", cardBgClass)}>
       <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
         <div className="flex items-center gap-2">
@@ -165,13 +190,17 @@ export function ShareProfileModal({ onClose, goalPercent, todayTotalMs }: ShareP
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-8", titleTextClass)}>
-        Flow Sanctuary
+        {topApp ? topApp.name : 'No Data Yet'}
       </h2>
 
       <div className={cn("rounded-3xl p-8 w-full max-w-md border space-y-4", subCardBgClass)}>
         <div className="flex items-center justify-between border-b border-border/50 pb-4">
-          <span className={cn("text-xs font-bold uppercase", mutedTextClass)}>Primary Tool</span>
-          <span className="text-lg font-bold text-google-blue">Desktop Workspace</span>
+          <span className={cn("text-xs font-bold uppercase", mutedTextClass)}>Time Spent</span>
+          <span className="text-lg font-bold text-google-blue">{topApp ? formatDuration(topApp.ms) : '—'}</span>
+        </div>
+        <div className="flex items-center justify-between border-b border-border/50 pb-4">
+          <span className={cn("text-xs font-bold uppercase", mutedTextClass)}>Share of Screen Time</span>
+          <span className="text-lg font-bold text-google-blue">{topApp ? `${topAppPercent}%` : '—'}</span>
         </div>
         <div className="flex items-center justify-between">
           <span className={cn("text-xs font-bold uppercase", mutedTextClass)}>Tracking</span>
@@ -180,63 +209,50 @@ export function ShareProfileModal({ onClose, goalPercent, todayTotalMs }: ShareP
       </div>
     </div>,
 
-    // Slide 4: Achievements & Badges Showcase
+    // Slide 4: Achievements Showcase
     <div key="4" className={cn("rounded-[2.5rem] p-8 md:p-12 border shadow-2xl relative overflow-hidden flex flex-col justify-between items-center text-center", cardBgClass)}>
       <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
         <div className="flex items-center gap-2">
-          <Trophy className="w-4 h-4 text-google-yellow" />
-          <span>ACHIEVEMENTS UNLOCKED</span>
+          <Award className="w-4 h-4 text-google-yellow" />
+          <span>ACHIEVEMENTS ({unlockedCount}/{activeAchievements.length})</span>
         </div>
         <span>Clarity.app</span>
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-6", titleTextClass)}>
-        Milestone Trophies
+        Milestone Badges
       </h2>
 
       <div className="grid grid-cols-2 gap-3 w-full max-w-md">
-        <div className={cn("p-4 rounded-2xl border text-left", subCardBgClass)}>
-          <Zap className="w-5 h-5 text-google-blue mb-1" />
-          <div className={cn("text-xs font-bold", titleTextClass)}>Deep Work Titan</div>
-          <div className={cn("text-[10px]", mutedTextClass)}>Locked (No Telemetry)</div>
-        </div>
-        <div className={cn("p-4 rounded-2xl border text-left", subCardBgClass)}>
-          <Trophy className="w-5 h-5 text-google-green mb-1" />
-          <div className={cn("text-xs font-bold", titleTextClass)}>Distraction Shield</div>
-          <div className={cn("text-[10px]", mutedTextClass)}>Locked (No Telemetry)</div>
-        </div>
-        <div className={cn("p-4 rounded-2xl border text-left", subCardBgClass)}>
-          <Sparkles className="w-5 h-5 text-purple-400 mb-1" />
-          <div className={cn("text-xs font-bold", titleTextClass)}>Bedtime Guardian</div>
-          <div className={cn("text-[10px]", mutedTextClass)}>Locked (No Telemetry)</div>
-        </div>
-        <div className={cn("p-4 rounded-2xl border text-left", subCardBgClass)}>
-          <Target className="w-5 h-5 text-google-yellow mb-1" />
-          <div className={cn("text-xs font-bold", titleTextClass)}>Quota Sovereign</div>
-          <div className={cn("text-[10px]", mutedTextClass)}>Locked (No Telemetry)</div>
-        </div>
+        {activeAchievements.map((ach) => (
+          <div key={ach.id} className={cn("p-4 rounded-2xl border text-left", subCardBgClass)}>
+            <Sparkles className={cn("w-5 h-5 mb-1", ach.unlocked ? "text-google-yellow" : mutedTextClass)} />
+            <div className={cn("text-xs font-bold", titleTextClass)}>{ach.title}</div>
+            <div className={cn("text-[10px]", mutedTextClass)}>{ach.unlocked ? 'Unlocked' : 'Locked'}</div>
+          </div>
+        ))}
       </div>
     </div>,
 
-    // Slide 5: Distraction Defense & Daily Target
+    // Slide 5: App Variety & Daily Goal
     <div key="5" className={cn("rounded-[2.5rem] p-8 md:p-12 border shadow-2xl relative overflow-hidden flex flex-col justify-between items-center text-center", cardBgClass)}>
       <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-google-green" />
-          <span>DISTRACTION DEFENSE</span>
+          <span>APP VARIETY</span>
         </div>
         <span>Clarity.app</span>
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-8", titleTextClass)}>
-        Distractions Shielded
+        Apps Tracked
       </h2>
 
       <div className={cn("rounded-3xl p-8 w-full max-w-md border text-center", subCardBgClass)}>
-        <div className="text-6xl font-display font-bold text-google-green mb-2">0</div>
-        <div className={cn("text-xs font-bold tracking-widest uppercase", mutedTextClass)}>Prompts Shielded This Month</div>
+        <div className="text-6xl font-display font-bold text-google-green mb-2">{uniqueAppCount}</div>
+        <div className={cn("text-xs font-bold tracking-widest uppercase", mutedTextClass)}>Distinct Apps &amp; Sites</div>
         <p className={cn("text-xs mt-4 font-medium", mutedTextClass)}>
-          Target completion rate: <span className="text-google-green font-bold">{goalPercent}%</span> ({formatDuration(todayTotalMs)})
+          Today's goal progress: <span className="text-google-green font-bold">{goalPercent}%</span> ({formatDuration(todayTotalMs)})
         </p>
       </div>
     </div>,

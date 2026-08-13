@@ -2,6 +2,9 @@ import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { cn } from '../utils';
 
+const LIGHT_TITLEBAR = { color: '#ffffff', symbolColor: '#0f172a' };
+const DARK_TITLEBAR = { color: '#1e1e20', symbolColor: '#e3e3e3' };
+
 export function ThemeToggle({ className, showLabel }: { className?: string; showLabel?: boolean }) {
   const [isDark, setIsDark] = useState(false);
 
@@ -11,6 +14,7 @@ export function ThemeToggle({ className, showLabel }: { className?: string; show
       document.documentElement.classList.add('dark');
       setIsDark(true);
     }
+    window.clarityWindow?.setTitleBarOverlay(isDarkMode ? DARK_TITLEBAR : LIGHT_TITLEBAR);
   }, []);
 
   const toggleTheme = () => {
@@ -20,10 +24,12 @@ export function ThemeToggle({ className, showLabel }: { className?: string; show
       root.classList.remove('dark');
       localStorage.setItem('theme', 'light');
       setIsDark(false);
+      window.clarityWindow?.setTitleBarOverlay(LIGHT_TITLEBAR);
     } else {
       root.classList.add('dark');
       localStorage.setItem('theme', 'dark');
       setIsDark(true);
+      window.clarityWindow?.setTitleBarOverlay(DARK_TITLEBAR);
     }
   };
 

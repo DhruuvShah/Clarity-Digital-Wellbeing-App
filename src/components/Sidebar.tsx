@@ -26,6 +26,7 @@ type UpdateUiState = 'idle' | 'checking' | 'downloading' | 'ready' | 'up-to-date
 export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSidebar: () => void }) {
   const [updateState, setUpdateState] = useState<UpdateUiState>('idle');
   const [updatePercent, setUpdatePercent] = useState(0);
+  const [updateError, setUpdateError] = useState<string | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hoveredTopToggle, setHoveredTopToggle] = useState(false);
   const [hoveredBottomButton, setHoveredBottomButton] = useState<string | null>(null);
@@ -58,6 +59,7 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
         setTimeout(() => setUpdateState('idle'), 2500);
       } else if (status.state === 'error') {
         setUpdateState('error');
+        setUpdateError(status.message || 'Unknown error');
         setTimeout(() => setUpdateState('idle'), 3000);
       }
     });
@@ -100,8 +102,12 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
         transition={{ type: 'spring', stiffness: 320, damping: 30 }}
         className="bg-surface border-r border-border text-text-muted flex flex-col h-screen shrink-0 shadow-sm overflow-hidden z-30 relative select-none"
       >
-        {/* Sidebar Header */}
-        <div className="p-3.5 flex items-center justify-between overflow-hidden border-b border-border/50 min-h-14.5">
+        {/* Sidebar Header — also the window's drag handle now that the
+            native title bar strip has been hidden (see electron/main.cjs) */}
+        <div
+          className="p-3.5 flex items-center justify-between overflow-hidden border-b border-border/50 min-h-14.5"
+          style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+        >
           <AnimatePresence initial={false}>
             {isOpen && (
               <motion.div
@@ -124,7 +130,10 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
             )}
           </AnimatePresence>
 
-          <div className={cn('relative', !isOpen && 'w-full flex justify-center')}>
+          <div
+            className={cn('relative', !isOpen && 'w-full flex justify-center')}
+            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          >
             <button
               onClick={toggleSidebar}
               onMouseEnter={() => setHoveredTopToggle(true)}
@@ -229,7 +238,7 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
                   : 'bg-google-green/10 text-google-green hover:bg-google-green/20',
                 isOpen ? 'w-full gap-2 py-2 px-3 whitespace-nowrap rounded-xl' : 'w-11 h-11 rounded-xl'
               )}
-              title={isOpen ? undefined : updateLabel[updateState]}
+              title={updateState === 'error' && updateError ? `Update check failed: ${updateError}` : isOpen ? undefined : updateLabel[updateState]}
             >
               {updateState === 'checking' || updateState === 'downloading' ? (
                 <RefreshCw className="w-4 h-4 animate-spin shrink-0" />

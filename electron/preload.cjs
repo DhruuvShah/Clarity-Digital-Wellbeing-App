@@ -9,3 +9,7 @@ contextBridge.exposeInMainWorld('clarityUpdater', {
     return () => ipcRenderer.removeListener('update:status', listener);
   },
 });
+
+contextBridge.exposeInMainWorld('clarityWindow', {
+  setTitleBarOverlay: (colors) => ipcRenderer.invoke('window:set-titlebar-overlay', colors),
+});

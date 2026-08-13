@@ -182,7 +182,7 @@ export function WebActivity() {
                     {tab.dataUsageBytes ? (
                       <div className="text-xs text-google-blue font-bold">{formatDataSize(tab.dataUsageBytes)} used</div>
                     ) : (
-                      <div className="text-xs text-text-muted font-medium">{tab.notifications || 0} notifications</div>
+                      <div className="text-xs text-text-muted font-medium">No data usage yet</div>
                     )}
                   </div>
                 </div>
@@ -203,6 +203,7 @@ export function WebActivity() {
       {selectedApp && (
         <AppDetailModal
           app={selectedApp}
+          history={history}
           onClose={() => setSelectedApp(null)}
         />
       )}

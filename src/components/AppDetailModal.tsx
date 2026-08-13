@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { AppUsage } from "../types";
+import { AppUsage, DailyUsage } from "../types";
 import { formatDuration } from "../data";
 import { X, Clock, MousePointer2, Bell, BarChart2 } from "lucide-react";
 import { AppIcon } from "./Dashboard";
@@ -16,53 +16,39 @@ import {
 
 interface AppDetailModalProps {
   app: AppUsage;
+  history: DailyUsage[];
   onClose: () => void;
 }
 
-export function AppDetailModal({ app, onClose }: AppDetailModalProps) {
-  const [viewMode, setViewMode] = useState<"hourly" | "daily">("daily");
-  const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(6); // Defaults to today in daily view
+export function AppDetailModal({ app, history, onClose }: AppDetailModalProps) {
+  // Real per-day totals for this app, pulled from actual tracked history —
+  // there's no hourly-granularity tracking anywhere in the pipeline, so this
+  // is the finest real breakdown available.
+  const chartData = useMemo(
+    () =>
+      history.map((d) => {
+        const entry = d.apps.find((a) => a.id === app.id);
+        return {
+          time: d.date,
+          value: entry?.timeSpentMs ?? 0,
+          opens: entry?.openCount ?? 0,
+          notifications: entry?.notifications ?? 0,
+        };
+      }),
+    [history, app.id],
+  );
+
+  const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    setSelectedBarIndex(viewMode === "hourly" ? 23 : 6);
-  }, [viewMode]);
+    setSelectedBarIndex(chartData.length > 0 ? chartData.length - 1 : null);
+  }, [chartData.length]);
 
-  // Calculate stats based on view mode
-  const currentScreenTime =
-    viewMode === "hourly" ? Math.floor(app.timeSpentMs / 12) : app.timeSpentMs; // Simulation for hourly avg
-  const currentOpens =
-    viewMode === "hourly"
-      ? Math.max(1, Math.floor(app.openCount / 12))
-      : app.openCount;
-  const currentNotifications =
-    viewMode === "hourly"
-      ? Math.floor((app.notifications || 0) / 12)
-      : app.notifications || 0;
-
-  // Generate fake hourly data for the chart
-  const hourlyData = useMemo(() => Array.from({ length: 24 }).map((_, i) => ({
-    time: `${i}:00`,
-    value: Math.floor(Math.random() * (app.timeSpentMs / 10)), // random spread
-  })), [app.timeSpentMs]);
-
-  // Generate fake daily data
-  const dailyData = useMemo(() => Array.from({ length: 7 }).map((_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return {
-      time: d.toLocaleDateString(undefined, { weekday: "short" }),
-      value: Math.floor(
-        Math.random() * app.timeSpentMs + app.timeSpentMs * 0.5,
-      ),
-    };
-  }), [app.timeSpentMs]);
-
-  const chartData = viewMode === "hourly" ? hourlyData : dailyData;
   const selectedSlot = selectedBarIndex !== null ? chartData[selectedBarIndex] : null;
 
-  const displayScreenTime = selectedSlot ? selectedSlot.value : currentScreenTime;
-  const displayOpens = selectedSlot ? Math.max(1, Math.floor(selectedSlot.value / 400000)) : currentOpens;
-  const displayNotifications = selectedSlot ? Math.floor(selectedSlot.value / 800000) : currentNotifications;
+  const displayScreenTime = selectedSlot ? selectedSlot.value : app.timeSpentMs;
+  const displayOpens = selectedSlot ? selectedSlot.opens : app.openCount;
+  const displayNotifications = selectedSlot ? selectedSlot.notifications : app.notifications || 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -100,7 +86,7 @@ export function AppDetailModal({ app, onClose }: AppDetailModalProps) {
                 {formatDuration(displayScreenTime)}
               </div>
               <div className="text-[11px] font-semibold text-text-muted mt-1">
-                {selectedSlot ? `Slot: ${selectedSlot.time}` : (viewMode === "hourly" ? "hourly avg" : "total today")}
+                {selectedSlot ? selectedSlot.time : "today"}
               </div>
             </div>
 
@@ -115,7 +101,7 @@ export function AppDetailModal({ app, onClose }: AppDetailModalProps) {
                 {displayOpens}
               </div>
               <div className="text-[11px] font-semibold text-text-muted mt-1">
-                {selectedSlot ? `Slot: ${selectedSlot.time}` : (viewMode === "hourly" ? "hourly avg" : "total today")}
+                {selectedSlot ? selectedSlot.time : "today"}
               </div>
             </div>
 
@@ -130,7 +116,7 @@ export function AppDetailModal({ app, onClose }: AppDetailModalProps) {
                 {displayNotifications}
               </div>
               <div className="text-[11px] font-semibold text-text-muted mt-1">
-                {selectedSlot ? `Slot: ${selectedSlot.time}` : (viewMode === "hourly" ? "hourly avg" : "total today")}
+                {selectedSlot ? selectedSlot.time : "today"}
               </div>
             </div>
           </div>
@@ -140,23 +126,8 @@ export function AppDetailModal({ app, onClose }: AppDetailModalProps) {
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-bold text-text-main flex items-center gap-2 uppercase tracking-wide">
                 <BarChart2 className="w-5 h-5 text-google-blue" />
-                Usage Trends
+                Last {chartData.length} Days
               </h3>
-
-              <div className="flex bg-surface rounded-3xl p-1 border border-border shadow-xs">
-                <button
-                  onClick={() => { setViewMode("hourly"); setSelectedBarIndex(null); }}
-                  className={`px-4 py-1.5 text-xs font-bold uppercase tracking-wide rounded-xl transition-all duration-300 cursor-pointer ${viewMode === "hourly" ? "bg-google-blue text-white shadow-xs" : "text-text-muted hover:text-text-main"}`}
-                >
-                  Hourly
-                </button>
-                <button
-                  onClick={() => { setViewMode("daily"); setSelectedBarIndex(null); }}
-                  className={`px-4 py-1.5 text-xs font-bold uppercase tracking-wide rounded-xl transition-all duration-300 cursor-pointer ${viewMode === "daily" ? "bg-google-blue text-white shadow-xs" : "text-text-muted hover:text-text-main"}`}
-                >
-                  Daily
-                </button>
-              </div>
             </div>
 
             <div className="h-60 w-full bg-surface border border-border rounded-3xl p-4 shadow-xs">

@@ -2,30 +2,25 @@ import { useState } from 'react';
 import { PageTransition } from './PageTransition';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Trophy,
   Zap,
   Flame,
-  ShieldAlert,
   Award,
   Share2,
-  CheckCircle2,
   Sparkles,
   Target,
   Clock,
   Code,
-  Globe,
-  Star,
-  Copy,
-  Check,
   AlertTriangle,
   Lock,
-  Activity,
   Trash2,
+  RotateCcw,
 } from 'lucide-react';
 import { useDailyGoal } from '../hooks/useDailyGoal';
-import { useHistoricalData } from '../db';
+import { useAppLimits } from '../hooks/useAppLimits';
+import { useHistoricalData, resetAllData } from '../db';
 import { formatDuration } from '../data';
 import { cn } from '../utils';
+import { AppIcon } from './Dashboard';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -44,7 +39,7 @@ const baseAchievements = [
   {
     id: 'streak_14',
     title: '14-Day Streak',
-    desc: 'Maintained focus goals for 14 consecutive days',
+    desc: 'Recorded desktop telemetry for 14 consecutive days',
     icon: Flame,
     color: 'text-google-yellow',
     bgColor: 'bg-google-yellow/10',
@@ -52,39 +47,23 @@ const baseAchievements = [
   {
     id: 'deep_work_master',
     title: 'Deep Work Titan',
-    desc: 'Logged 8+ hours of uninterrupted development in a single day',
+    desc: 'Logged 8+ hours of screen time in a single day',
     icon: Zap,
     color: 'text-google-blue',
     bgColor: 'bg-google-blue/10',
   },
   {
-    id: 'distraction_shield',
-    title: 'Distraction Shield',
-    desc: 'Shielded over 2,500 distraction prompts this month',
-    icon: Trophy,
-    color: 'text-google-green',
-    bgColor: 'bg-google-green/10',
-  },
-  {
-    id: 'night_owl',
-    title: 'Bedtime Guardian',
-    desc: 'Activated bedtime mode 7 nights in a row before 11 PM',
-    icon: Star,
-    color: 'text-purple-400',
-    bgColor: 'bg-purple-500/10',
-  },
-  {
     id: 'quota_master',
     title: 'Quota Sovereign',
-    desc: 'Finished a full week under your allocated screen limit',
+    desc: 'Finished a full week under your daily screen time goal',
     icon: Award,
     color: 'text-google-red',
     bgColor: 'bg-google-red/10',
   },
   {
-    id: 'monk_mode',
-    title: 'Monk Focus',
-    desc: 'Zero entertainment app launches during working hours',
+    id: 'app_explorer',
+    title: 'App Explorer',
+    desc: 'Tracked activity across 10+ distinct desktop and web apps',
     icon: Sparkles,
     color: 'text-emerald-400',
     bgColor: 'bg-emerald-500/10',
@@ -93,31 +72,66 @@ const baseAchievements = [
 
 import { ShareProfileModal } from './ShareProfileModal';
 import { useAuth } from '../contexts/AuthContext';
-import { EmptyState } from './EmptyState';
 
 export function Profile() {
   const { data: history } = useHistoricalData();
   const [dailyGoalMs] = useDailyGoal();
-  const [copied, setCopied] = useState(false);
+  const { appLimits } = useAppLimits();
   const [showShareModal, setShowShareModal] = useState(false);
   const [selectedTab, setSelectedTab] = useState<'stats' | 'badges' | 'alerts'>('stats');
+  const [isResetting, setIsResetting] = useState(false);
 
   const { user, logout } = useAuth();
 
+  const handleResetData = async () => {
+    if (
+      !window.confirm(
+        'This permanently deletes ALL of your tracked usage data (screen time, app history, web activity) and clears your saved limits and daily goal. This cannot be undone. Continue?'
+      )
+    ) {
+      return;
+    }
+    setIsResetting(true);
+    try {
+      await resetAllData();
+      window.location.reload();
+    } catch (err) {
+      console.error('Failed to reset data', err);
+      window.alert('Failed to reset data. Please check your connection and try again.');
+      setIsResetting(false);
+    }
+  };
+
   const isFreshInstall = history.length === 0 || history.every((h) => h.apps.length === 0);
-  const displayName = user?.name || (isFreshInstall ? 'New Architect' : 'Dhruv Shah');
-  const displayProfession = user?.profession || 'System Architect';
-  const avatarInitials = displayName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'CS';
+  const displayName = user?.name || 'Clarity User';
+  const displayProfession = user?.profession || 'Not specified';
+  const avatarInitials = displayName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'CU';
   const todayData = history.length > 0 ? history[history.length - 1] : null;
   const todayTotalMs = todayData ? todayData.totalTimeMs : 0;
   const isGoalPassed = todayTotalMs > dailyGoalMs;
   const goalPercent = todayTotalMs > 0 ? Math.round((todayTotalMs / dailyGoalMs) * 100) : 0;
   const currentStreak = history.length;
-  
+
+  const totalScreenTimeMs = history.reduce((sum, d) => sum + d.totalTimeMs, 0);
+  const avgDailyMs = history.length > 0 ? totalScreenTimeMs / history.length : 0;
+  const uniqueAppCount = new Set(history.flatMap((d) => d.apps.map((a) => a.id))).size;
+  const daysUnderGoal = history.filter((d) => d.totalTimeMs <= dailyGoalMs).length;
+  const winRatePercent = history.length > 0 ? Math.round((daysUnderGoal / history.length) * 100) : 0;
+
+  const appTotals = new Map<string, { name: string; ms: number }>();
+  history.forEach((d) => {
+    d.apps.forEach((a) => {
+      const existing = appTotals.get(a.id);
+      appTotals.set(a.id, { name: a.name, ms: (existing?.ms || 0) + a.timeSpentMs });
+    });
+  });
+  const topApp = [...appTotals.values()].sort((a, b) => b.ms - a.ms)[0] || null;
+  const topAppPercent = topApp && totalScreenTimeMs > 0 ? Math.round((topApp.ms / totalScreenTimeMs) * 100) : 0;
+
   const activeAchievements = baseAchievements.map((ach) => {
     let unlocked = false;
     let progress = '';
-    
+
     if (isFreshInstall) {
       return { ...ach, unlocked: false, progress: 'Locked (No Telemetry)' };
     }
@@ -131,47 +145,37 @@ export function Profile() {
         unlocked = history.some(d => d.totalTimeMs >= 8 * 3600 * 1000);
         progress = unlocked ? 'Unlocked' : '0/1 days';
         break;
-      case 'distraction_shield':
-        unlocked = history.reduce((acc, d) => acc + d.apps.reduce((a, app) => a + (app.notifications || 0), 0), 0) > 2500;
-        progress = `${Math.min(history.reduce((acc, d) => acc + d.apps.reduce((a, app) => a + (app.notifications || 0), 0), 0), 2500)}/2,500`;
+      case 'quota_master': {
+        const last7 = history.slice(-7);
+        unlocked = last7.length === 7 && last7.every((d) => d.totalTimeMs <= dailyGoalMs);
+        const underGoalInLast7 = last7.filter((d) => d.totalTimeMs <= dailyGoalMs).length;
+        progress = `${underGoalInLast7}/7 days`;
         break;
-      case 'night_owl':
-        unlocked = currentStreak >= 7;
-        progress = `${Math.min(currentStreak, 7)}/7 nights`;
-        break;
-      case 'quota_master':
-        unlocked = currentStreak >= 7;
-        progress = `${Math.min(currentStreak, 7)}/7 days`;
-        break;
-      case 'monk_mode':
-        unlocked = currentStreak >= 5;
-        progress = `${Math.min(currentStreak, 5)}/5 days`;
+      }
+      case 'app_explorer':
+        unlocked = uniqueAppCount >= 10;
+        progress = `${Math.min(uniqueAppCount, 10)}/10 apps`;
         break;
       default:
         unlocked = false;
         progress = 'Locked';
     }
-    
+
     return { ...ach, unlocked, progress };
   });
 
-  // Active limit alerts
+  // Active limit alerts — limits the user sets in Timers & Limits live in
+  // localStorage (appLimits), not on the DB app record, so alerts must be
+  // computed against that same source rather than the (always-empty)
+  // app.limitMs field on tracked usage documents.
   const appLimitAlerts = (todayData?.apps || [])
-    .filter((app) => app.limitMs && app.timeSpentMs > app.limitMs * 0.8)
+    .filter((app) => appLimits[app.id] && app.timeSpentMs > appLimits[app.id] * 0.8)
     .map((app) => ({
       app: app.name,
       spent: app.timeSpentMs,
-      limit: app.limitMs || 0,
-      isExceeded: app.timeSpentMs >= (app.limitMs || 0),
+      limit: appLimits[app.id],
+      isExceeded: app.timeSpentMs >= appLimits[app.id],
     }));
-
-  const handleCopyProfile = () => {
-    setCopied(true);
-    navigator.clipboard?.writeText(
-      `🎮 Clarity Focus Gamer Profile\n👤 Handle: @clarity_architect\n🏆 Rank: Diamond II • LVL 18 System Architect\n⚡ K/D Ratio: 9.1 (Deep Work / Distractions)\n🔥 Streak: 14 Days\n🎯 Goal Completion: ${goalPercent}%`
-    );
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   return (
     <PageTransition className="p-6 md:p-8 max-w-6xl mx-auto space-y-6">
@@ -180,6 +184,16 @@ export function Profile() {
           onClose={() => setShowShareModal(false)}
           goalPercent={goalPercent}
           todayTotalMs={todayTotalMs}
+          displayName={displayName}
+          displayProfession={displayProfession}
+          isFreshInstall={isFreshInstall}
+          currentStreak={currentStreak}
+          totalScreenTimeMs={totalScreenTimeMs}
+          winRatePercent={winRatePercent}
+          uniqueAppCount={uniqueAppCount}
+          topApp={topApp}
+          topAppPercent={topAppPercent}
+          activeAchievements={activeAchievements}
         />
       )}
       {(isGoalPassed || appLimitAlerts.length > 0) && (
@@ -219,7 +233,7 @@ export function Profile() {
         </motion.div>
       )}
 
-      {/* Gamer Hero Card (PUBG/COD / Duolingo / Spotify HUD Style) */}
+      {/* Profile Hero Card */}
       <motion.div
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -231,7 +245,7 @@ export function Profile() {
         <div className="absolute bottom-0 left-0 w-64 h-64 bg-google-green/10 rounded-full blur-3xl transform -translate-x-1/3 translate-y-1/3 pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-          {/* Avatar & Rank Info */}
+          {/* Avatar & Identity */}
           <div className="flex items-center gap-5">
             <div className="relative">
               <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-linear-to-br from-[#1a73e8] via-[#a8c7fa] to-[#c58af9] p-0.5 shadow-lg flex items-center justify-center">
@@ -239,9 +253,6 @@ export function Profile() {
                   <span className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-linear-to-br from-[#1a73e8] to-[#c58af9] font-display">{avatarInitials}</span>
                 </div>
               </div>
-              <span className="absolute -bottom-2 -right-2 bg-google-yellow text-slate-950 font-extrabold text-[10px] uppercase px-2 py-0.5 rounded-full border-2 border-surface shadow-xs">
-                {isFreshInstall ? 'LVL 1' : 'LVL 18'}
-              </span>
             </div>
 
             <div>
@@ -249,22 +260,13 @@ export function Profile() {
                 <h1 className="text-2xl md:text-3xl font-black text-text-main font-display tracking-tight">
                   {displayName}
                 </h1>
-                <span className="bg-google-blue/10 text-google-blue border border-google-blue/20 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full">
-                  {isFreshInstall ? 'Novice (Locked)' : 'Diamond II'}
-                </span>
+                {!isFreshInstall && (
+                  <span className="bg-google-yellow/10 text-google-yellow border border-google-yellow/20 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                    <Flame className="w-3 h-3 fill-google-yellow" /> {currentStreak}-Day Streak
+                  </span>
+                )}
               </div>
-              <p className="text-xs text-text-muted font-mono mt-0.5">@{displayName.toLowerCase().replace(/\s+/g, '_')} • {displayProfession}</p>
-
-              {/* XP Progress Bar */}
-              <div className="mt-3 w-64 max-w-full">
-                <div className="flex justify-between items-center text-[10px] font-bold text-text-muted mb-1">
-                  <span>Level XP</span>
-                  <span className="text-[#1a73e8]">{isFreshInstall ? '0 / 1,000 XP' : '3,450 / 4,000 XP'}</span>
-                </div>
-                <div className="h-2 w-full bg-bg rounded-full overflow-hidden border border-border">
-                  <div className="h-full bg-linear-to-r from-[#1a73e8] to-[#c58af9] rounded-full" style={{ width: isFreshInstall ? '0%' : '86%' }} />
-                </div>
-              </div>
+              <p className="text-xs text-text-muted font-mono mt-0.5">{displayProfession}</p>
             </div>
           </div>
 
@@ -275,7 +277,16 @@ export function Profile() {
               className="flex items-center gap-2 bg-google-blue text-white hover:bg-google-blue/90 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-white" />
-              Share Gamer Profile
+              Share Profile
+            </button>
+            <button
+              onClick={handleResetData}
+              disabled={isResetting}
+              className="flex items-center gap-2 bg-surface-hover text-text-main hover:bg-border-strong border border-border px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              title="Permanently delete all tracked usage data"
+            >
+              <RotateCcw className={cn('w-4 h-4', isResetting && 'animate-spin')} />
+              {isResetting ? 'Resetting...' : 'Reset Data'}
             </button>
             <button
               onClick={() => {
@@ -292,25 +303,25 @@ export function Profile() {
           </div>
         </div>
 
-        {/* HUD Stats Row (Gamer / COD / PUBG Style) */}
+        {/* Real Stats Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8 pt-6 border-t border-border">
           <div className="bg-bg/60 border border-border rounded-2xl p-4 text-center">
-            <div className="text-2xl md:text-3xl font-black font-display text-google-blue">{isFreshInstall ? '0.0' : '9.1'}</div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted mt-1">Focus K/D Ratio</div>
-          </div>
-          <div className="bg-bg/60 border border-border rounded-2xl p-4 text-center">
-            <div className="text-2xl md:text-3xl font-black font-display text-google-green">{isFreshInstall ? '0%' : '88%'}</div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted mt-1">Win Rate (In Limit)</div>
-          </div>
-          <div className="bg-bg/60 border border-border rounded-2xl p-4 text-center">
             <div className="text-2xl md:text-3xl font-black font-display text-google-yellow flex items-center justify-center gap-1">
-              <Flame className="w-6 h-6 fill-google-yellow" /> {isFreshInstall ? '0' : '14'}
+              <Flame className="w-6 h-6 fill-google-yellow" /> {currentStreak}
             </div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted mt-1">Day Streak</div>
           </div>
           <div className="bg-bg/60 border border-border rounded-2xl p-4 text-center">
-            <div className="text-2xl md:text-3xl font-black font-display text-purple-400">{isFreshInstall ? '0' : '48.2k'}</div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted mt-1">Total Focus XP</div>
+            <div className="text-2xl md:text-3xl font-black font-display text-google-blue">{formatDuration(totalScreenTimeMs)}</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted mt-1">Total Screen Time</div>
+          </div>
+          <div className="bg-bg/60 border border-border rounded-2xl p-4 text-center">
+            <div className="text-2xl md:text-3xl font-black font-display text-google-green">{winRatePercent}%</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted mt-1">Days Under Goal</div>
+          </div>
+          <div className="bg-bg/60 border border-border rounded-2xl p-4 text-center">
+            <div className="text-2xl md:text-3xl font-black font-display text-purple-400">{uniqueAppCount}</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted mt-1">Apps Tracked</div>
           </div>
         </div>
       </motion.div>
@@ -372,7 +383,7 @@ export function Profile() {
                 </div>
                 <h3 className="text-lg font-bold text-text-main font-display">No application telemetry recorded yet</h3>
                 <p className="text-xs text-text-muted max-w-md mx-auto leading-relaxed">
-                  Start using applications on your desktop PC to automatically record telemetry and unlock productivity wrapped archetypes and level achievements.
+                  Start using applications on your desktop PC to automatically record telemetry and unlock achievements here.
                 </p>
               </div>
             ) : (
@@ -381,47 +392,49 @@ export function Profile() {
                 <motion.div variants={itemVariants} className="bg-surface border border-border rounded-2xl p-6 shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-4">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-google-blue">SPOTIFY WRAPPED STYLE</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-google-blue">MOST USED</span>
                       <Code className="w-5 h-5 text-google-blue" />
                     </div>
-                    <h3 className="text-2xl font-bold font-display text-text-main">VS Code</h3>
-                    <p className="text-xs text-text-muted mt-1 font-medium">96h 15m active time (68% share)</p>
+                    <h3 className="text-2xl font-bold font-display text-text-main">{topApp ? topApp.name : '—'}</h3>
+                    <p className="text-xs text-text-muted mt-1 font-medium">
+                      {topApp ? `${formatDuration(topApp.ms)} total time (${topAppPercent}% share)` : 'No usage recorded yet'}
+                    </p>
                   </div>
                   <div className="mt-6 pt-4 border-t border-border flex items-center justify-between text-xs font-bold text-text-muted">
-                    <span>Primary Weapon</span>
-                    <span className="text-google-blue">Level MAX</span>
+                    <span>Rank</span>
+                    <span className="text-google-blue">#1 by screen time</span>
                   </div>
                 </motion.div>
 
-                {/* Peak Focus Window */}
+                {/* Average Daily Screen Time */}
                 <motion.div variants={itemVariants} className="bg-surface border border-border rounded-2xl p-6 shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-4">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-google-green">PRIME TIMING</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-google-green">DAILY AVERAGE</span>
                       <Clock className="w-5 h-5 text-google-green" />
                     </div>
-                    <h3 className="text-2xl font-bold font-display text-text-main">10 AM – 1 PM</h3>
-                    <p className="text-xs text-text-muted mt-1 font-medium">Peak flow window on Mondays & Wednesdays</p>
+                    <h3 className="text-2xl font-bold font-display text-text-main">{formatDuration(avgDailyMs)}</h3>
+                    <p className="text-xs text-text-muted mt-1 font-medium">Average screen time per tracked day</p>
                   </div>
                   <div className="mt-6 pt-4 border-t border-border flex items-center justify-between text-xs font-bold text-text-muted">
-                    <span>Stability Index</span>
-                    <span className="text-google-green">98.4%</span>
+                    <span>Days Tracked</span>
+                    <span className="text-google-green">{currentStreak}</span>
                   </div>
                 </motion.div>
 
-                {/* Playstyle Archetype */}
+                {/* Apps Explored */}
                 <motion.div variants={itemVariants} className="bg-surface border border-border rounded-2xl p-6 shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-4">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-google-yellow">GAMER CLASS</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-google-yellow">VARIETY</span>
                       <Sparkles className="w-5 h-5 text-google-yellow" />
                     </div>
-                    <h3 className="text-2xl font-bold font-display text-text-main">System Architect</h3>
-                    <p className="text-xs text-text-muted mt-1 font-medium">High sustained focus with zero distraction drift</p>
+                    <h3 className="text-2xl font-bold font-display text-text-main">{uniqueAppCount} Apps</h3>
+                    <p className="text-xs text-text-muted mt-1 font-medium">Distinct desktop &amp; web apps tracked</p>
                   </div>
                   <div className="mt-6 pt-4 border-t border-border flex items-center justify-between text-xs font-bold text-text-muted">
-                    <span>Rarity</span>
-                    <span className="text-google-yellow font-bold">Top 2% Globally</span>
+                    <span>Days Under Goal</span>
+                    <span className="text-google-yellow font-bold">{winRatePercent}%</span>
                   </div>
                 </motion.div>
               </>
@@ -528,17 +541,15 @@ export function Profile() {
             <motion.div variants={itemVariants} className="bg-surface border border-border rounded-2xl p-6 shadow-xs space-y-4">
               <h3 className="text-base font-bold text-text-main font-display">App Limit Alert Matrix</h3>
 
-              {(todayData?.apps || []).filter((a) => a.limitMs).map((app) => {
-                const limit = app.limitMs || 1;
+              {(todayData?.apps || []).filter((a) => appLimits[a.id]).map((app) => {
+                const limit = appLimits[app.id];
                 const pct = Math.round((app.timeSpentMs / limit) * 100);
                 const isOver = app.timeSpentMs >= limit;
 
                 return (
                   <div key={app.id} className="p-4 bg-bg rounded-xl border border-border flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-surface border border-border flex items-center justify-center font-bold text-xs">
-                        {app.name.charAt(0)}
-                      </div>
+                      <AppIcon src={app.iconUrl} name={app.name} size="sm" />
                       <div>
                         <div className="text-sm font-bold text-text-main">{app.name}</div>
                         <div className="text-xs text-text-muted">{formatDuration(app.timeSpentMs)} / {formatDuration(limit)} limit</div>

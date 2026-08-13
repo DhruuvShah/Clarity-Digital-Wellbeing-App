@@ -12,6 +12,12 @@ function sendUpdateStatus(status) {
   }
 }
 
+ipcMain.handle('window:set-titlebar-overlay', (event, colors) => {
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.setTitleBarOverlay) {
+    mainWindow.setTitleBarOverlay(colors);
+  }
+});
+
 function setupAutoUpdater() {
   // electron-updater needs the app-update.yml that electron-builder writes
   // into resources/ from the build.publish config — that file only exists
@@ -37,12 +43,16 @@ function setupAutoUpdater() {
     sendUpdateStatus({ state: 'downloading', percent: Math.round(progress.percent) })
   );
   autoUpdater.on('update-downloaded', (info) => sendUpdateStatus({ state: 'downloaded', version: info.version }));
-  autoUpdater.on('error', (err) => sendUpdateStatus({ state: 'error', message: err?.message || String(err) }));
+  autoUpdater.on('error', (err) => {
+    console.error('[AutoUpdater] Error:', err);
+    sendUpdateStatus({ state: 'error', message: err?.message || String(err) });
+  });
 
   ipcMain.handle('update:check', async () => {
     try {
       await autoUpdater.checkForUpdates();
     } catch (err) {
+      console.error('[AutoUpdater] checkForUpdates failed:', err);
       sendUpdateStatus({ state: 'error', message: err?.message || String(err) });
     }
   });
@@ -61,6 +71,12 @@ function createWindow(port) {
     title: 'Clarity | Digital Wellbeing',
     icon: path.join(__dirname, '../public/icon.png'),
     autoHideMenuBar: true,
+    // Hides the native icon+title strip while keeping the OS-drawn
+    // minimize/maximize/close buttons, so the app's own UI can extend to
+    // the top of the window instead of sitting under a separate bar.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#ffffff', symbolColor: '#0f172a', height: 48 },
+    backgroundColor: '#f8fafc',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,

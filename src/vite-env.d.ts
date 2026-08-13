@@ -13,6 +13,16 @@ interface ClarityUpdaterAPI {
   onStatus: (callback: (status: UpdateStatus) => void) => () => void;
 }
 
+interface TitleBarOverlayColors {
+  color: string;
+  symbolColor: string;
+}
+
+interface ClarityWindowAPI {
+  setTitleBarOverlay: (colors: TitleBarOverlayColors) => Promise<void>;
+}
+
 interface Window {
   clarityUpdater?: ClarityUpdaterAPI;
+  clarityWindow?: ClarityWindowAPI;
 }
