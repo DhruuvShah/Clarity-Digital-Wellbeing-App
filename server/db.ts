@@ -47,6 +47,10 @@ const browserTabSchema = new Schema(
     url: String,
     iconUrl: String,
     timeSpentMs: { type: Number, default: 0 },
+    // Actual bytes transferred for this domain, reported by the browser
+    // extension (webRequest response sizes) — distinct from timeSpentMs,
+    // which is a duration, not a data volume.
+    dataUsageBytes: { type: Number, default: 0 },
     notifications: { type: Number, default: 0 },
     limitMs: Number,
   },
@@ -60,6 +64,11 @@ const appUsageSchema = new Schema(
     category: { type: String, default: "Application" },
     iconUrl: { type: String, default: "" },
     timeSpentMs: { type: Number, default: 0 },
+    // Time this app had at least one established network connection.
+    // Not a byte count — see the "no admin" tracking decision: real
+    // per-process byte counts on Windows require ETW kernel tracing,
+    // which needs admin elevation. This is the safe, no-elevation signal.
+    networkActiveMs: { type: Number, default: 0 },
     openCount: { type: Number, default: 0 },
     notifications: { type: Number, default: 0 },
     limitMs: Number,

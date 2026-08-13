@@ -5,7 +5,9 @@ import { GoogleGenAI } from "@google/genai";
 import { connectMongo, isMongoConnected } from "./server/db.js";
 import { authRouter } from "./server/auth.js";
 import { usageRouter } from "./server/usage.js";
+import { extensionRouter } from "./server/extension.js";
 import { startActivityTracker } from "./server/tracker.js";
+import { startNetworkTracker } from "./server/networkTracker.js";
 
 // In dev, tsx runs this file straight from the project root, so the default
 // process.cwd()-relative lookup finds .env there. In the packaged app,
@@ -47,9 +49,34 @@ async function startServer() {
     }
     next();
   });
+  // The extension is a passive background reporter, not something a user
+  // is staring at waiting for a response — a DB hiccup should just be a
+  // silent no-op for it rather than a surfaced error.
+  app.use("/api/extension", (req, res, next) => {
+    if (!isMongoConnected()) {
+      return res.status(204).end();
+    }
+    next();
+  });
+
+  // The Clarity browser extension runs as a chrome-extension:// origin,
+  // which the default same-origin fetch behavior would otherwise block.
+  app.use("/api/extension", (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && origin.startsWith("chrome-extension://")) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    }
+    if (req.method === "OPTIONS") {
+      return res.status(204).end();
+    }
+    next();
+  });
 
   app.use("/api/auth", authRouter);
   app.use("/api/usage", usageRouter);
+  app.use("/api/extension", extensionRouter);
 
   app.post("/api/gemini/summary", async (req, res) => {
     try {
@@ -95,7 +122,11 @@ async function startServer() {
 
   const listenOnPort = async (port: number) => {
     return await new Promise<number>((resolve, reject) => {
-      const server = app.listen(port, "0.0.0.0", () => {
+      // Bound to loopback only — this server holds Mongo-backed personal
+      // data and only ever needs to be reached by this machine's own
+      // Electron renderer and the companion browser extension, never by
+      // anything else on the network.
+      const server = app.listen(port, "127.0.0.1", () => {
         resolve(port);
       });
 
@@ -129,6 +160,7 @@ async function startServer() {
 
   console.log(`Server running on http://localhost:${resolvedPort}`);
   startActivityTracker();
+  startNetworkTracker();
   if (process.send) {
     process.send({ type: 'server-started', port: resolvedPort });
   }

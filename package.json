@@ -10,6 +10,7 @@
     "dev": "tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "build:exe": "node scripts/build-win-exe.js",
+    "release": "node scripts/build-win-exe.js --publish",
     "start": "node -e \"process.env.NODE_ENV='production';require('./dist/server.cjs')\"",
     "preview": "vite preview",
     "clean": "rm -rf dist",
@@ -19,6 +20,7 @@
     "@google/genai": "^2.12.0",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.2.3",
+    "electron-updater": "^6.8.9",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.2"
@@ -58,6 +60,11 @@
     "electronVersion": "34.0.0",
     "directories": {
       "output": "dist/installer"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "DhruuvShah",
+      "repo": "Clarity-Digital-Wellbeing-App"
     },
     "files": [
       "dist/**/*",

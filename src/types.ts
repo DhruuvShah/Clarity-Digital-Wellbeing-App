@@ -3,6 +3,7 @@ export interface BrowserTab {
   url: string;
   iconUrl: string;
   timeSpentMs: number;
+  dataUsageBytes?: number;
   notifications?: number;
   limitMs?: number;
 }
@@ -13,6 +14,7 @@ export interface AppUsage {
   category: string;
   iconUrl: string; // clearbit or equivalent url
   timeSpentMs: number;
+  networkActiveMs?: number;
   openCount: number;
   notifications: number;
   limitMs?: number;

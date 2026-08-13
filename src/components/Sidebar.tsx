@@ -14,15 +14,18 @@ import {
   PanelLeft,
   User,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { cn } from '../utils';
 import { ThemeToggle } from './ThemeToggle';
 import { useFocusMode } from '../contexts/FocusModeContext';
 import { motion, AnimatePresence } from 'motion/react';
 import { GeminiSparkIcon } from './GeminiSparkIcon';
 
+type UpdateUiState = 'idle' | 'checking' | 'downloading' | 'ready' | 'up-to-date' | 'error';
+
 export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSidebar: () => void }) {
-  const [updating, setUpdating] = useState(false);
+  const [updateState, setUpdateState] = useState<UpdateUiState>('idle');
+  const [updatePercent, setUpdatePercent] = useState(0);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hoveredTopToggle, setHoveredTopToggle] = useState(false);
   const [hoveredBottomButton, setHoveredBottomButton] = useState<string | null>(null);
@@ -35,6 +38,49 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  useEffect(() => {
+    if (!window.clarityUpdater) return;
+    return window.clarityUpdater.onStatus((status) => {
+      if (status.state === 'checking') {
+        setUpdateState('checking');
+      } else if (status.state === 'available') {
+        setUpdateState('downloading');
+        setUpdatePercent(0);
+      } else if (status.state === 'downloading') {
+        setUpdateState('downloading');
+        setUpdatePercent(status.percent || 0);
+      } else if (status.state === 'downloaded') {
+        setUpdateState('ready');
+      } else if (status.state === 'not-available') {
+        setUpdateState('up-to-date');
+        setTimeout(() => setUpdateState('idle'), 2500);
+      } else if (status.state === 'error') {
+        setUpdateState('error');
+        setTimeout(() => setUpdateState('idle'), 3000);
+      }
+    });
+  }, []);
+
+  const handleUpdateClick = () => {
+    if (!window.clarityUpdater) return;
+    if (updateState === 'ready') {
+      window.clarityUpdater.installUpdate();
+      return;
+    }
+    if (updateState === 'checking' || updateState === 'downloading') return;
+    setUpdateState('checking');
+    window.clarityUpdater.checkForUpdates();
+  };
+
+  const updateLabel: Record<UpdateUiState, string> = {
+    idle: 'Update',
+    checking: 'Checking...',
+    downloading: `Downloading... ${updatePercent}%`,
+    ready: 'Restart to Update',
+    'up-to-date': 'Up to Date',
+    error: 'Update Failed',
   };
 
   const items = [
@@ -174,23 +220,23 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
             onMouseLeave={() => setHoveredBottomButton(null)}
           >
             <button
-              onClick={() => {
-                setUpdating(true);
-                setTimeout(() => window.location.reload(), 1500);
-              }}
-              disabled={updating}
+              onClick={handleUpdateClick}
+              disabled={updateState === 'checking' || updateState === 'downloading'}
               className={cn(
-                'flex items-center justify-center font-bold text-xs bg-google-green/10 text-google-green hover:bg-google-green/20 transition-all cursor-pointer shadow-xs',
+                'flex items-center justify-center font-bold text-xs transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed',
+                updateState === 'error'
+                  ? 'bg-google-red/10 text-google-red hover:bg-google-red/20'
+                  : 'bg-google-green/10 text-google-green hover:bg-google-green/20',
                 isOpen ? 'w-full gap-2 py-2 px-3 whitespace-nowrap rounded-xl' : 'w-11 h-11 rounded-xl'
               )}
-              title={isOpen ? undefined : 'Install Update'}
+              title={isOpen ? undefined : updateLabel[updateState]}
             >
-              {updating ? (
+              {updateState === 'checking' || updateState === 'downloading' ? (
                 <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
               ) : (
                 <ArrowUpCircle className="w-4 h-4 shrink-0" />
               )}
-              {isOpen && (updating ? 'Installing Update...' : 'Update')}
+              {isOpen && updateLabel[updateState]}
             </button>
             {!isOpen && hoveredBottomButton === 'update' && (
               <motion.div

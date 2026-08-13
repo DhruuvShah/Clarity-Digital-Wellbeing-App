@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { PageTransition } from './PageTransition';
-import { formatDuration } from "../data";
+import { formatDuration, formatDataSize } from "../data";
 import { useHistoricalData } from "../db";
 import { useAppLimits } from "../hooks/useAppLimits";
 import { AppUsage } from "../types";
-import { Globe, ShieldCheck, Clock, Layers, AlertCircle } from "lucide-react";
+import { Globe, ShieldCheck, Clock, Layers } from "lucide-react";
 import { AppIcon } from "./Dashboard";
 import { AppDetailModal } from "./AppDetailModal";
 import { EmptyState } from "./EmptyState";
+import { NetworkUsagePieChart } from "./NetworkUsagePieChart";
 import { motion } from "motion/react";
 import { cn } from "../utils";
 
@@ -71,6 +72,8 @@ export function WebActivity() {
           100% Local & Private
         </div>
       </header>
+
+      <NetworkUsagePieChart apps={todayData.apps} />
 
       {allTabs.length === 0 && (
         <div className="py-8">
@@ -176,7 +179,11 @@ export function WebActivity() {
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-bold text-text-main">{formatDuration(tab.timeSpentMs)}</div>
-                    <div className="text-xs text-text-muted font-medium">{tab.notifications || 0} notifications</div>
+                    {tab.dataUsageBytes ? (
+                      <div className="text-xs text-google-blue font-bold">{formatDataSize(tab.dataUsageBytes)} used</div>
+                    ) : (
+                      <div className="text-xs text-text-muted font-medium">{tab.notifications || 0} notifications</div>
+                    )}
                   </div>
                 </div>
 

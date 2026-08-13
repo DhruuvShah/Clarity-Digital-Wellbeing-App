@@ -27,6 +27,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { cn } from '../utils';
+import { formatDuration } from '../data';
 import { useHistoricalData } from '../db';
 import { PageTransition } from "./PageTransition";
 import { EmptyState } from "./EmptyState";
@@ -73,6 +74,23 @@ export function MonthlyRecap() {
   const { data: history } = useHistoricalData();
   const isFreshInstall = history.length === 0 || history.every((h) => h.apps.length === 0);
 
+  // Real aggregates derived from tracked history, replacing what used to
+  // be hardcoded placeholder numbers throughout this page.
+  const totalScreenTimeMs = history.reduce((sum, d) => sum + d.totalTimeMs, 0);
+  const uniqueAppCount = new Set(history.flatMap((d) => d.apps.map((a) => a.id))).size;
+  const averageDailyMs = history.length > 0 ? totalScreenTimeMs / history.length : 0;
+  const dailyStreak = history.length;
+
+  const appTotals = new Map<string, { name: string; ms: number }>();
+  history.forEach((d) => {
+    d.apps.forEach((a) => {
+      const existing = appTotals.get(a.id);
+      appTotals.set(a.id, { name: a.name, ms: (existing?.ms || 0) + a.timeSpentMs });
+    });
+  });
+  const topApp = [...appTotals.values()].sort((a, b) => b.ms - a.ms)[0];
+  const topAppPercent = topApp && totalScreenTimeMs > 0 ? Math.round((topApp.ms / totalScreenTimeMs) * 100) : 0;
+
   const [activeTab, setActiveTab] = useState<'usage' | 'profile' | 'trends'>('usage');
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isSharing, setIsSharing] = useState(false);
@@ -81,7 +99,7 @@ export function MonthlyRecap() {
 
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [pdfPreviewDataUrl, setPdfPreviewDataUrl] = useState<string | null>(null);
-  const [hoveredDot, setHoveredDot] = useState<{ day: string; dateStr: string; hours: string; focus: string; value: number; date: Date; isFuture: boolean; isBeforeYear: boolean } | null>(null);
+  const [hoveredDot, setHoveredDot] = useState<{ day: string; dateStr: string; hours: string; focus: string; value: number; date: Date; isFuture: boolean; isBeforeYear: boolean; x: number; y: number } | null>(null);
 
   const cardRef = useRef<HTMLDivElement>(null);
   const recapRef = useRef<HTMLDivElement>(null);
@@ -129,11 +147,11 @@ export function MonthlyRecap() {
     // Section 1: Highlights row
     const highlightY = 38;
     const highlights = [
-      { label: 'FOCUS INDEX', value: '104', sub: 'Top 2% Overall', color: blue },
-      { label: 'DAILY STREAK', value: '2 Days', sub: 'Current streak', color: green },
-      { label: 'TOTAL SCREEN TIME', value: '142h', sub: 'This month', color: blue },
-      { label: 'AVERAGE DAILY', value: '4h 12m', sub: 'Focus time', color: green },
-      { label: 'APPS USED', value: '27', sub: 'Unique applications', color: blue },
+      { label: 'TOP APP', value: topApp ? topApp.name : '—', sub: topApp ? `${topAppPercent}% of tracked time` : 'No data yet', color: blue },
+      { label: 'DAILY STREAK', value: `${dailyStreak} ${dailyStreak === 1 ? 'Day' : 'Days'}`, sub: 'Days tracked', color: green },
+      { label: 'TOTAL SCREEN TIME', value: formatDuration(totalScreenTimeMs), sub: 'All tracked days', color: blue },
+      { label: 'AVERAGE DAILY', value: formatDuration(averageDailyMs), sub: 'Per tracked day', color: green },
+      { label: 'APPS USED', value: String(uniqueAppCount), sub: 'Unique applications', color: blue },
     ];
     const cardW = (w - 24 - 4 * 5) / 5;
     highlights.forEach((item, i) => {
@@ -160,14 +178,14 @@ export function MonthlyRecap() {
     pdf.setTextColor(textMain);
     pdf.text('Top Applications', 12, tableY);
 
-    const apps = [
-      { name: 'VS Code', time: '96h 15m', pct: '68%' },
-      { name: 'Chrome', time: '22h 30m', pct: '16%' },
-      { name: 'Terminal', time: '8h 45m', pct: '6%' },
-      { name: 'Slack', time: '6h 10m', pct: '4%' },
-      { name: 'Figma', time: '4h 20m', pct: '3%' },
-      { name: 'Other', time: '4h 00m', pct: '3%' },
-    ];
+    const topApps = [...appTotals.values()].sort((a, b) => b.ms - a.ms).slice(0, 6);
+    const apps = topApps.length > 0
+      ? topApps.map((a) => ({
+          name: a.name,
+          time: formatDuration(a.ms),
+          pct: `${totalScreenTimeMs > 0 ? Math.round((a.ms / totalScreenTimeMs) * 100) : 0}%`,
+        }))
+      : [{ name: 'No data yet', time: '—', pct: '—' }];
 
     pdf.setFillColor(cardBg);
     pdf.roundedRect(12, tableY + 4, w / 2 - 18, apps.length * 9 + 12, 3, 3, 'F');
@@ -352,22 +370,38 @@ export function MonthlyRecap() {
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+  // Real tracked days, keyed the same way the tracker stores them
+  // (YYYY-MM-DD), so the heatmap reflects actual recorded activity instead
+  // of a placeholder pattern.
+  const historyByDateKey = new Map<string, (typeof history)[number]>();
+  history.forEach((d) => {
+    const fd = new Date(d.fullDate);
+    const key = `${fd.getFullYear()}-${String(fd.getMonth() + 1).padStart(2, '0')}-${String(fd.getDate()).padStart(2, '0')}`;
+    historyByDateKey.set(key, d);
+  });
+
   const heatmapData = Array.from({ length: totalWeeks * 7 }).map((_, index) => {
     const cellDate = new Date(gridStart);
     cellDate.setDate(gridStart.getDate() + index);
-    
+
     const dayName = dayNames[cellDate.getDay()];
     const isFuture = cellDate > today;
     const isBeforeYear = cellDate.getFullYear() < selectedYear;
-    const isWeekend = cellDate.getDay() === 0 || cellDate.getDay() === 6;
 
-    // Deterministic pseudo-random based on date for consistent display
-    const seed = cellDate.getFullYear() * 1000 + cellDate.getMonth() * 40 + cellDate.getDate();
-    const wave = Math.sin(seed / 5) + Math.cos(seed / 2.3);
-    const value = (isFuture || isBeforeYear) ? -1 : isFreshInstall ? 0 : isWeekend ? (wave > 0.5 ? 1 : 0) : (wave > 1 ? 3 : wave > 0 ? 2 : 1);
-    
-    const hours = value === 3 ? "6h 45m" : value === 2 ? "4h 15m" : value === 1 ? "1h 30m" : "0m (No Data)";
-    const focus = value === 3 ? "98 (High)" : value === 2 ? "85 (Good)" : value === 1 ? "60 (Moderate)" : "No Telemetry";
+    const dateKey = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, '0')}-${String(cellDate.getDate()).padStart(2, '0')}`;
+    const dayData = historyByDateKey.get(dateKey);
+
+    // -1 = not tracked (future, before this year, or no telemetry recorded
+    // for that day at all). 0-3 = real activity buckets based on actual
+    // totalTimeMs for days that were tracked.
+    let value = -1;
+    if (!isFuture && !isBeforeYear && dayData) {
+      const ms = dayData.totalTimeMs;
+      value = ms === 0 ? 0 : ms < 2 * 3600 * 1000 ? 1 : ms < 5 * 3600 * 1000 ? 2 : 3;
+    }
+
+    const hours = dayData ? formatDuration(dayData.totalTimeMs) : "No Data";
+    const focus = dayData ? `${dayData.apps.length} app${dayData.apps.length === 1 ? '' : 's'} tracked` : "No Telemetry";
 
     const dateStr = `${monthNames[cellDate.getMonth()]} ${cellDate.getDate()}, ${cellDate.getFullYear()}`;
 
@@ -445,7 +479,7 @@ export function MonthlyRecap() {
                   <div key={weekIndex} className="flex flex-col gap-1.5">
                     {Array.from({ length: 7 }).map((_, dayIndex) => {
                       const item = heatmapData[weekIndex * 7 + dayIndex];
-                      if (!item) return <div key={dayIndex} className="w-4 h-4" />;
+                      if (!item || item.value === -1) return <div key={dayIndex} className="w-4 h-4 rounded-full bg-zinc-700/50" />;
                       const opacities = ['opacity-10', 'opacity-40', 'opacity-70', 'opacity-100'];
                       return <div key={dayIndex} className={cn('w-4 h-4 rounded-full bg-google-blue relative', opacities[item.value])} />;
                     })}
@@ -541,6 +575,16 @@ export function MonthlyRecap() {
 
   return (
     <div className="h-full flex flex-col p-6 md:p-8 overflow-y-auto scrollbar-thin relative w-full">
+      {hoveredDot && hoveredDot.value >= 0 && (
+        <div
+          className="fixed z-50 text-xs bg-bg border border-border rounded-xl px-3 py-1.5 shadow-lg text-text-main font-semibold flex items-center gap-2 pointer-events-none whitespace-nowrap"
+          style={{ left: hoveredDot.x, top: hoveredDot.y - 10, transform: 'translate(-50%, -100%)' }}
+        >
+          <span className="font-bold text-google-blue">{hoveredDot.dateStr} ({hoveredDot.day}):</span>
+          <span>{hoveredDot.hours}</span>
+          <span className="text-text-muted font-mono">• Score: {hoveredDot.focus}</span>
+        </div>
+      )}
       <div className="max-w-7xl mx-auto w-full" ref={recapRef}>
         <div className="flex items-center justify-between mb-8">
           <div>
@@ -621,19 +665,19 @@ export function MonthlyRecap() {
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 relative z-10">
                 <div className="flex flex-col">
-                  <div className="text-4xl font-display text-text-main mb-1 font-bold">2 Days</div>
+                  <div className="text-4xl font-display text-text-main mb-1 font-bold">{dailyStreak} {dailyStreak === 1 ? 'Day' : 'Days'}</div>
                   <div className="text-xs font-bold tracking-widest text-text-muted uppercase">Daily Streak</div>
                 </div>
                 <div className="flex flex-col border-l border-border pl-6">
-                  <div className="text-4xl font-display text-text-main mb-1 font-bold">142h</div>
+                  <div className="text-4xl font-display text-text-main mb-1 font-bold">{formatDuration(totalScreenTimeMs)}</div>
                   <div className="text-xs font-bold tracking-widest text-text-muted uppercase">Total Screen Time</div>
                 </div>
                 <div className="flex flex-col pt-6 border-t border-border">
-                  <div className="text-4xl font-display text-text-main mb-1 font-bold">4h 12m</div>
+                  <div className="text-4xl font-display text-text-main mb-1 font-bold">{formatDuration(averageDailyMs)}</div>
                   <div className="text-xs font-bold tracking-widest text-text-muted uppercase">Average Daily</div>
                 </div>
                 <div className="flex flex-col pt-6 border-t border-l border-border pl-6">
-                  <div className="text-4xl font-display text-text-main mb-1 font-bold">27</div>
+                  <div className="text-4xl font-display text-text-main mb-1 font-bold">{uniqueAppCount}</div>
                   <div className="text-xs font-bold tracking-widest text-text-muted uppercase">Apps Used</div>
                 </div>
               </div>
@@ -667,13 +711,6 @@ export function MonthlyRecap() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {hoveredDot && hoveredDot.value >= 0 && (
-                      <div className="text-xs bg-bg border border-border rounded-xl px-3 py-1.5 shadow-xs text-text-main font-semibold flex items-center gap-2">
-                        <span className="font-bold text-google-blue">{hoveredDot.dateStr} ({hoveredDot.day}):</span>
-                        <span>{hoveredDot.hours}</span>
-                        <span className="text-text-muted font-mono">• Score: {hoveredDot.focus}</span>
-                      </div>
-                    )}
                     {[today.getFullYear(), today.getFullYear() - 1, today.getFullYear() - 2].map((yr) => (
                       <button
                         key={yr}
@@ -728,7 +765,11 @@ export function MonthlyRecap() {
                               return (
                                 <div
                                   key={dayIndex}
-                                  onMouseEnter={() => !isEmpty && setHoveredDot(item)}
+                                  onMouseEnter={(e) => {
+                                    if (isEmpty) return;
+                                    const rect = e.currentTarget.getBoundingClientRect();
+                                    setHoveredDot({ ...item, x: rect.left + rect.width / 2, y: rect.top });
+                                  }}
                                   onMouseLeave={() => setHoveredDot(null)}
                                   className={cn(
                                     'w-3.5 h-3.5 rounded-sm transition-transform',
@@ -737,7 +778,6 @@ export function MonthlyRecap() {
                                       : `bg-google-blue ${opacityMap[item.value]} cursor-pointer hover:scale-125 hover:z-20`,
                                     isToday && !isEmpty && 'ring-2 ring-google-blue ring-offset-1 ring-offset-surface'
                                   )}
-                                  title={isEmpty ? '' : `${item.dateStr} (${item.day}): ${item.hours} (Score: ${item.focus})`}
                                 />
                               );
                             })}
@@ -826,25 +866,29 @@ export function MonthlyRecap() {
               </div>
 
               <div className="bg-surface border border-border rounded-3xl p-6 shadow-xs flex flex-col justify-between">
-                <h3 className="text-2xl font-display text-google-blue font-bold">VS Code</h3>
-                <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase mt-6">PRIMARY WORKSPACE TOOL (91%)</span>
+                <h3 className="text-2xl font-display text-google-blue font-bold">{topApp ? topApp.name : '—'}</h3>
+                <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase mt-6">
+                  {topApp ? `PRIMARY WORKSPACE TOOL (${topAppPercent}%)` : 'PRIMARY WORKSPACE TOOL'}
+                </span>
               </div>
 
               <div className="bg-surface border border-border rounded-3xl p-6 shadow-xs flex flex-col justify-between">
-                <h3 className="text-2xl font-display text-google-green font-bold">2,977 Blocked</h3>
-                <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase mt-6">DISTRACTIONS SHIELDED</span>
+                <h3 className="text-2xl font-display text-google-green font-bold">{uniqueAppCount}</h3>
+                <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase mt-6">UNIQUE APPS TRACKED</span>
               </div>
 
-              {/* Peak Time & Place Card */}
+              {/* Top App Card */}
               <div className="col-span-1 md:col-span-2 lg:col-span-3 bg-surface border border-border rounded-3xl p-8 shadow-xs flex flex-col md:flex-row items-start gap-6">
                 <div className="w-12 h-12 rounded-2xl bg-google-blue/15 flex items-center justify-center shrink-0 text-google-blue">
                   <Code className="w-6 h-6" />
                 </div>
                 <div className="flex-1">
-                  <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase">YOUR PEAK FOCUS SANCTUARY</span>
-                  <h3 className="text-2xl font-display text-text-main font-bold mt-1 mb-2">Monday at 12 p.m. in VS Code</h3>
+                  <span className="text-[10px] font-bold tracking-widest text-text-muted uppercase">WHERE YOU SPEND THE MOST TIME</span>
+                  <h3 className="text-2xl font-display text-text-main font-bold mt-1 mb-2">{topApp ? topApp.name : 'No telemetry yet'}</h3>
                   <p className="text-sm text-text-muted leading-relaxed">
-                    Monday at 12 p.m. is when your deep work energy peaks in VS Code, with an average uninterrupted concentration window of 4.2 hours and zero distraction switches.
+                    {topApp
+                      ? `${topApp.name} accounts for ${formatDuration(topApp.ms)} (${topAppPercent}%) of your tracked screen time across ${dailyStreak} tracked day${dailyStreak === 1 ? '' : 's'}.`
+                      : 'Once Clarity has tracked some activity, your most-used app will show up here.'}
                   </p>
                 </div>
               </div>

@@ -86,7 +86,7 @@ export function AppIcon({
   }
 
   return (
-    <img crossOrigin="anonymous" src={src}
+    <img src={src}
       alt={name}
       onError={() => setError(true)}
       className={cn(

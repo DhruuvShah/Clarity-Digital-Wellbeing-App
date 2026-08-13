@@ -1,12 +1,59 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const { fork } = require('child_process');
 
 let serverProcess = null;
 let currentPort = 3000;
+let mainWindow = null;
+
+function sendUpdateStatus(status) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update:status', status);
+  }
+}
+
+function setupAutoUpdater() {
+  // electron-updater needs the app-update.yml that electron-builder writes
+  // into resources/ from the build.publish config — that file only exists
+  // in a packaged build, so checking for updates against it in dev would
+  // just error. Register the same IPC handlers either way so the renderer
+  // doesn't need to know which mode it's in — dev mode just always reports
+  // "not available".
+  if (!app.isPackaged) {
+    ipcMain.handle('update:check', () => {
+      sendUpdateStatus({ state: 'not-available' });
+    });
+    ipcMain.handle('update:install', () => {});
+    return;
+  }
+
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = true;
+
+  autoUpdater.on('checking-for-update', () => sendUpdateStatus({ state: 'checking' }));
+  autoUpdater.on('update-available', (info) => sendUpdateStatus({ state: 'available', version: info.version }));
+  autoUpdater.on('update-not-available', () => sendUpdateStatus({ state: 'not-available' }));
+  autoUpdater.on('download-progress', (progress) =>
+    sendUpdateStatus({ state: 'downloading', percent: Math.round(progress.percent) })
+  );
+  autoUpdater.on('update-downloaded', (info) => sendUpdateStatus({ state: 'downloaded', version: info.version }));
+  autoUpdater.on('error', (err) => sendUpdateStatus({ state: 'error', message: err?.message || String(err) }));
+
+  ipcMain.handle('update:check', async () => {
+    try {
+      await autoUpdater.checkForUpdates();
+    } catch (err) {
+      sendUpdateStatus({ state: 'error', message: err?.message || String(err) });
+    }
+  });
+
+  ipcMain.handle('update:install', () => {
+    autoUpdater.quitAndInstall();
+  });
+}
 
 function createWindow(port) {
-  const win = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 900,
@@ -15,15 +62,18 @@ function createWindow(port) {
     icon: path.join(__dirname, '../public/icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
     },
   });
 
-  win.loadURL(`http://localhost:${port}`);
+  mainWindow.loadURL(`http://localhost:${port}`);
 }
 
 app.whenReady().then(() => {
+  setupAutoUpdater();
+
   if (process.env.NODE_ENV === 'development') {
     createWindow(currentPort);
   } else {

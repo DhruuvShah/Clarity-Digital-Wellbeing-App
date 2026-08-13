@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { DailyUsageModel } from "./db.js";
 import { getActiveUserId } from "./auth.js";
+import { getIconDataUri } from "./iconExtractor.js";
 
 const POLL_INTERVAL_MS = 5000;
 // Don't let the app track itself as "active" the whole time its own window
@@ -39,11 +40,16 @@ $procId = 0
 [ClarityWin32]::GetWindowThreadProcessId($hwnd, [ref]$procId) | Out-Null
 try {
   $p = Get-Process -Id $procId -ErrorAction Stop
-  Write-Output $p.ProcessName
+  Write-Output ($p.ProcessName + '|' + $p.Path)
 } catch {}
 `;
 
-function getActiveProcessName(): Promise<string | null> {
+interface ActiveProcess {
+  name: string;
+  exePath: string | null;
+}
+
+function getActiveProcess(): Promise<ActiveProcess | null> {
   return new Promise((resolve) => {
     execFile(
       "powershell.exe",
@@ -51,8 +57,10 @@ function getActiveProcessName(): Promise<string | null> {
       { timeout: 4000, windowsHide: true },
       (error, stdout) => {
         if (error) return resolve(null);
-        const name = stdout.trim();
-        resolve(name || null);
+        const line = stdout.trim();
+        if (!line) return resolve(null);
+        const [name, exePath] = line.split("|");
+        resolve(name ? { name: name.trim(), exePath: exePath?.trim() || null } : null);
       }
     );
   });
@@ -65,7 +73,8 @@ async function tick() {
   const userId = getActiveUserId();
   if (!userId) return;
 
-  const processName = await getActiveProcessName();
+  const active = await getActiveProcess();
+  const processName = active?.name || null;
   if (!processName || OWN_PROCESS_NAMES.has(processName)) {
     lastProcessName = processName;
     return;
@@ -89,6 +98,7 @@ async function tick() {
   );
 
   if (incremented.matchedCount === 0) {
+    const iconUrl = await getIconDataUri(active?.exePath);
     await DailyUsageModel.updateOne(
       { userId, dateKey },
       {
@@ -99,7 +109,7 @@ async function tick() {
             id: appId,
             name: processName,
             category: "Application",
-            iconUrl: "",
+            iconUrl,
             timeSpentMs: POLL_INTERVAL_MS,
             openCount: 1,
             notifications: 0,
