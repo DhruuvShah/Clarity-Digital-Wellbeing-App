@@ -238,7 +238,13 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
                   : 'bg-google-green/10 text-google-green hover:bg-google-green/20',
                 isOpen ? 'w-full gap-2 py-2 px-3 whitespace-nowrap rounded-xl' : 'w-11 h-11 rounded-xl'
               )}
-              title={updateState === 'error' && updateError ? `Update check failed: ${updateError}` : isOpen ? undefined : updateLabel[updateState]}
+              title={
+                isOpen
+                  ? undefined
+                  : updateState === 'error' && updateError
+                    ? `Update failed: ${updateError}`
+                    : updateLabel[updateState]
+              }
             >
               {updateState === 'checking' || updateState === 'downloading' ? (
                 <RefreshCw className="w-4 h-4 animate-spin shrink-0" />

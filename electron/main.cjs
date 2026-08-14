@@ -12,6 +12,19 @@ function sendUpdateStatus(status) {
   }
 }
 
+// electron-updater's HttpError.message often embeds the full raw HTTP
+// response (status line + every response header as JSON) for GitHub
+// provider errors — fine for the console, unusable stuffed into a UI
+// tooltip. Boil it down to one short, human line before it leaves main.
+function summarizeUpdateError(err) {
+  const raw = String(err?.message || err || 'Unknown error');
+  if (/\b404\b/.test(raw)) {
+    return 'No published release found yet.';
+  }
+  const firstLine = raw.split('\n')[0].trim();
+  return firstLine.length > 120 ? `${firstLine.slice(0, 117)}...` : firstLine;
+}
+
 ipcMain.handle('window:set-titlebar-overlay', (event, colors) => {
   if (mainWindow && !mainWindow.isDestroyed() && mainWindow.setTitleBarOverlay) {
     mainWindow.setTitleBarOverlay(colors);
@@ -45,7 +58,7 @@ function setupAutoUpdater() {
   autoUpdater.on('update-downloaded', (info) => sendUpdateStatus({ state: 'downloaded', version: info.version }));
   autoUpdater.on('error', (err) => {
     console.error('[AutoUpdater] Error:', err);
-    sendUpdateStatus({ state: 'error', message: err?.message || String(err) });
+    sendUpdateStatus({ state: 'error', message: summarizeUpdateError(err) });
   });
 
   ipcMain.handle('update:check', async () => {
@@ -53,7 +66,7 @@ function setupAutoUpdater() {
       await autoUpdater.checkForUpdates();
     } catch (err) {
       console.error('[AutoUpdater] checkForUpdates failed:', err);
-      sendUpdateStatus({ state: 'error', message: err?.message || String(err) });
+      sendUpdateStatus({ state: 'error', message: summarizeUpdateError(err) });
     }
   });
 
