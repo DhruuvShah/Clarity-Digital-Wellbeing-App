@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Mail, Lock, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
-import { GeminiSparkIcon } from './GeminiSparkIcon';
+import { Mail, Lock, User, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
+import { GeminiSparkIcon } from '../components/GeminiSparkIcon';
 import { useAuth } from '../contexts/AuthContext';
 
-export function Login() {
-  const { login } = useAuth();
+export function Register() {
+  const { register } = useAuth();
   const navigate = useNavigate();
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -18,10 +19,10 @@ export function Login() {
     setError('');
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
-      navigate('/', { replace: true });
+      await register(name.trim(), email.trim(), password);
+      navigate('/onboarding', { replace: true });
     } catch (err: any) {
-      setError(err.message || 'Failed to sign in');
+      setError(err.message || 'Failed to create account');
     } finally {
       setSubmitting(false);
     }
@@ -38,8 +39,8 @@ export function Login() {
           <div className="w-14 h-14 rounded-2xl bg-google-blue/10 border border-google-blue/20 flex items-center justify-center text-google-blue mb-4">
             <GeminiSparkIcon className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold font-display text-text-main tracking-tight">Welcome back</h1>
-          <p className="text-xs text-text-muted mt-1 font-medium">Sign in to your Clarity account.</p>
+          <h1 className="text-2xl font-bold font-display text-text-main tracking-tight">Create your account</h1>
+          <p className="text-xs text-text-muted mt-1 font-medium">Start tracking your digital wellbeing with Clarity.</p>
         </div>
 
         {error && (
@@ -52,13 +53,28 @@ export function Login() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-google-blue" />
+              Full Name
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Dhruv Shah"
+              className="w-full bg-bg border border-border rounded-xl p-3 text-sm font-bold text-text-main focus:outline-none focus:border-google-blue transition-all"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-text-muted mb-1.5 flex items-center gap-1.5">
               <Mail className="w-3.5 h-3.5 text-google-blue" />
               Email
             </label>
             <input
               type="email"
               required
-              autoFocus
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
@@ -74,32 +90,33 @@ export function Login() {
             <input
               type="password"
               required
+              minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="At least 6 characters"
               className="w-full bg-bg border border-border rounded-xl p-3 text-sm font-bold text-text-main focus:outline-none focus:border-google-blue transition-all"
             />
           </div>
 
           <button
             type="submit"
-            disabled={submitting || !email.trim() || !password}
+            disabled={submitting || !name.trim() || !email.trim() || password.length < 6}
             className="w-full py-3.5 bg-google-blue hover:bg-google-blue/90 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed mt-2"
           >
-            <span>{submitting ? 'Signing in…' : 'Sign In'}</span>
+            <span>{submitting ? 'Creating account…' : 'Create Account'}</span>
             {!submitting && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
 
         <div className="mt-6 p-3 bg-bg border border-border rounded-xl flex items-center gap-2.5 text-text-muted text-xs font-medium">
           <ShieldCheck className="w-4 h-4 text-google-green shrink-0" />
-          <span>Your data is stored securely under your account.</span>
+          <span>Your password is hashed and never stored in plain text.</span>
         </div>
 
         <p className="text-center text-xs text-text-muted font-medium mt-6">
-          Don't have an account?{' '}
-          <Link to="/register" className="text-google-blue font-bold hover:underline">
-            Create one
+          Already have an account?{' '}
+          <Link to="/login" className="text-google-blue font-bold hover:underline">
+            Sign in
           </Link>
         </p>
       </motion.div>

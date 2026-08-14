@@ -1,23 +1,11 @@
 import { useState } from "react";
 import { Server, Zap, ShieldCheck, Box, ChevronDown, ChevronUp } from "lucide-react";
-import { PageTransition } from "./PageTransition";
+import { PageTransition } from "../components/PageTransition";
 import { motion, AnimatePresence } from "motion/react";
+import { staggerContainer, fadeUpItem } from "../lib/motionVariants";
 
-const containerVariants = {
-  hidden: {},
-  visible: {
-    transition: { staggerChildren: 0.08 },
-  },
-};
-
-const cardVariants = {
-  hidden: { opacity: 0, y: 16 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.3, ease: [0.25, 0.1, 0.25, 1] as const },
-  },
-};
+const containerVariants = staggerContainer(0.08, { fadeContainer: false });
+const cardVariants = fadeUpItem(16, 0.3);
 
 const sections = [
   {

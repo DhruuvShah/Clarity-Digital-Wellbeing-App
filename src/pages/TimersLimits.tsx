@@ -1,28 +1,19 @@
 import { useState, useRef, useEffect } from 'react';
-import { PageTransition } from './PageTransition';
-import { formatDuration } from '../data';
+import { PageTransition } from '../components/PageTransition';
+import { formatDuration } from '../lib/data';
 import { Clock, Plus, Trash2, X, ChevronDown, Globe, Laptop } from 'lucide-react';
-import { AppIcon } from './Dashboard';
-import { cn } from '../utils';
-import { EmptyState } from './EmptyState';
+import { AppIcon } from '../components/AppIcon';
+import { cn } from '../lib/utils';
+import { EmptyState } from '../components/EmptyState';
 
 import { useDailyGoal } from "../hooks/useDailyGoal";
 import { useAppLimits } from "../hooks/useAppLimits";
-import { useHistoricalData } from "../db";
+import { useHistoricalData } from "../lib/db";
 import { motion } from "motion/react";
+import { staggerContainer, fadeSideItem } from "../lib/motionVariants";
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, x: -12 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.25, ease: [0.25, 0.1, 0.25, 1] as const } },
-};
+const containerVariants = staggerContainer(0.08);
+const itemVariants = fadeSideItem(-12, 0.25);
 
 function CustomAppDropdown({
   value,

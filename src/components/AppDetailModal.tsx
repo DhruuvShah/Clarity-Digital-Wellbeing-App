@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
-import { AppUsage, DailyUsage } from "../types";
-import { formatDuration } from "../data";
+import { AppUsage, DailyUsage } from "../lib/types";
+import { formatDuration } from "../lib/data";
 import { X, Clock, MousePointer2, Bell, BarChart2 } from "lucide-react";
-import { AppIcon } from "./Dashboard";
+import { AppIcon } from "./AppIcon";
 import {
   BarChart,
   Bar,

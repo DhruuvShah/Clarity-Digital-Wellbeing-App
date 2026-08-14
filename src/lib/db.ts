@@ -56,3 +56,8 @@ export const resetAllData = async () => {
   localStorage.removeItem('daily_goal_ms');
   window.dispatchEvent(new CustomEvent('clarity_data_changed'));
 };
+
+export const resetWebActivityData = async () => {
+  await apiRequest('/usage/reset-web-activity', { method: 'DELETE' });
+  window.dispatchEvent(new CustomEvent('clarity_data_changed'));
+};

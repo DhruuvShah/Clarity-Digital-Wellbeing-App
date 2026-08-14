@@ -1,34 +1,41 @@
 import { useState } from "react";
-import { PageTransition } from './PageTransition';
-import { formatDuration, formatDataSize } from "../data";
-import { useHistoricalData } from "../db";
+import { PageTransition } from '../components/PageTransition';
+import { formatDuration, formatDataSize } from "../lib/data";
+import { useHistoricalData, resetWebActivityData } from "../lib/db";
 import { useAppLimits } from "../hooks/useAppLimits";
-import { AppUsage } from "../types";
-import { Globe, ShieldCheck, Clock, Layers } from "lucide-react";
-import { AppIcon } from "./Dashboard";
-import { AppDetailModal } from "./AppDetailModal";
-import { EmptyState } from "./EmptyState";
-import { NetworkUsagePieChart } from "./NetworkUsagePieChart";
+import { AppUsage } from "../lib/types";
+import { Globe, ShieldCheck, Clock, Layers, RotateCcw } from "lucide-react";
+import { AppIcon } from "../components/AppIcon";
+import { AppDetailModal } from "../components/AppDetailModal";
+import { EmptyState } from "../components/EmptyState";
+import { NetworkUsagePieChart } from "../components/NetworkUsagePieChart";
 import { motion } from "motion/react";
-import { cn } from "../utils";
+import { cn } from "../lib/utils";
+import { staggerContainer, fadeUpItem } from "../lib/motionVariants";
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 12 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.25, 0.1, 0.25, 1] as const } },
-};
+const containerVariants = staggerContainer(0.08);
+const itemVariants = fadeUpItem(12, 0.25);
 
 export function WebActivity() {
   const { data: history, loading } = useHistoricalData();
   const { webLimits } = useAppLimits();
   const [selectedApp, setSelectedApp] = useState<AppUsage | null>(null);
+  const [isClearing, setIsClearing] = useState(false);
+
+  const handleClearWebActivity = async () => {
+    if (!window.confirm('This clears all tracked browser domain/site data (not your desktop app screen time). Continue?')) {
+      return;
+    }
+    setIsClearing(true);
+    try {
+      await resetWebActivityData();
+    } catch (err) {
+      console.error('Failed to clear web activity', err);
+      window.alert('Failed to clear web activity data. Please check your connection and try again.');
+    } finally {
+      setIsClearing(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -67,9 +74,20 @@ export function WebActivity() {
             Detailed breakdown of your browser usage and active domains.
           </p>
         </div>
-        <div className="flex items-center gap-2 px-3.5 py-1.5 bg-google-green/10 text-google-green rounded-full border border-google-green/20 text-xs font-bold uppercase tracking-wider">
-          <ShieldCheck className="w-4 h-4" />
-          100% Local & Private
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 px-3.5 py-1.5 bg-google-green/10 text-google-green rounded-full border border-google-green/20 text-xs font-bold uppercase tracking-wider">
+            <ShieldCheck className="w-4 h-4" />
+            100% Local & Private
+          </div>
+          <button
+            onClick={handleClearWebActivity}
+            disabled={isClearing}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-surface hover:bg-surface-hover border border-border rounded-full text-xs font-bold text-text-muted hover:text-text-main transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Clear all tracked browser domain data"
+          >
+            <RotateCcw className={cn('w-3.5 h-3.5', isClearing && 'animate-spin')} />
+            {isClearing ? 'Clearing...' : 'Clear Web Activity'}
+          </button>
         </div>
       </header>
 

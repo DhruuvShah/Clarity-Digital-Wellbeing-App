@@ -15,7 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { cn } from '../utils';
+import { cn } from '../lib/utils';
 import { ThemeToggle } from './ThemeToggle';
 import { useFocusMode } from '../contexts/FocusModeContext';
 import { motion, AnimatePresence } from 'motion/react';

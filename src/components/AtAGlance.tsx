@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { AppUsage } from '../types';
+import { AppUsage } from '../lib/types';
 
 function GeminiSparkleIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (

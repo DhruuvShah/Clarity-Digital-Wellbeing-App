@@ -14,8 +14,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { toBlob, toPng } from 'html-to-image';
-import { formatDuration } from '../data';
-import { cn } from '../utils';
+import { formatDuration } from '../lib/data';
+import { cn } from '../lib/utils';
 
 interface ShareProfileModalProps {
   onClose: () => void;

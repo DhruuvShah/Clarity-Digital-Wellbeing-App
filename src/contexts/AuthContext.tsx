@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { apiRequest, getToken, setToken, clearToken } from '../api';
+import { apiRequest, getToken, setToken, clearToken } from '../lib/api';
 
 export interface AuthUser {
   id: string;

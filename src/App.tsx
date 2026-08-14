@@ -1,15 +1,15 @@
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { Sidebar } from './components/Sidebar';
-import { Dashboard } from './components/Dashboard';
-import { WebActivity } from './components/WebActivity';
-import { TimersLimits } from './components/TimersLimits';
-import { BedtimeFocus } from './components/BedtimeFocus';
-import { MonthlyRecap } from './components/MonthlyRecap';
-import { Architecture } from './components/Architecture';
-import { Profile } from './components/Profile';
-import { Login } from './components/Login';
-import { Register } from './components/Register';
-import { Onboarding } from './components/Onboarding';
+import { Dashboard } from './pages/Dashboard';
+import { WebActivity } from './pages/WebActivity';
+import { TimersLimits } from './pages/TimersLimits';
+import { BedtimeFocus } from './pages/BedtimeFocus';
+import { MonthlyRecap } from './pages/MonthlyRecap';
+import { Architecture } from './pages/Architecture';
+import { Profile } from './pages/Profile';
+import { Login } from './pages/Login';
+import { Register } from './pages/Register';
+import { Onboarding } from './pages/Onboarding';
 import { useAuth } from './contexts/AuthContext';
 
 import { useState } from 'react';

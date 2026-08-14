@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { User, Briefcase, ShieldCheck, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
-import { GeminiSparkIcon } from './GeminiSparkIcon';
+import { GeminiSparkIcon } from '../components/GeminiSparkIcon';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Onboarding() {

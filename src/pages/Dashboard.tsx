@@ -1,31 +1,26 @@
 import { useState, useEffect } from 'react';
-import { PageTransition } from './PageTransition';
-import { formatDuration } from '../data';
-import { useHistoricalData, saveFeelingLog } from '../db';
+import { PageTransition } from '../components/PageTransition';
+import { formatDuration } from '../lib/data';
+import { useHistoricalData, saveFeelingLog } from '../lib/db';
 import { useAppLimits } from '../hooks/useAppLimits';
 import { format } from 'date-fns';
 import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
-  Share2,
-  Target,
-  TrendingUp,
-  TrendingDown,
-  Clock,
   Bell,
-  Settings,
   ChevronDown,
-  CheckCircle2,
   Calendar,
   Share,
   Monitor,
   MousePointer2,
-  Database,
   Activity,
   ShieldCheck,
+  Smile,
+  Check,
+  Loader2,
 } from 'lucide-react';
-import { EmptyState } from './EmptyState';
+import { EmptyState } from '../components/EmptyState';
 import {
   BarChart,
   Bar,
@@ -35,67 +30,18 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import { AppUsage, DailyUsage } from '../types';
-import { cn } from '../utils';
+import { AppUsage, DailyUsage } from '../lib/types';
+import { cn } from '../lib/utils';
 import { motion } from 'motion/react';
-
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.06 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 16 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.25, 0.1, 0.25, 1] as const } },
-};
-
-import { AppDetailModal } from './AppDetailModal';
-import { DailyShareModal } from './DailyShareModal';
+import { AppIcon } from '../components/AppIcon';
+import { AppDetailModal } from '../components/AppDetailModal';
+import { DailyShareModal } from '../components/DailyShareModal';
 import { useDailyGoal } from '../hooks/useDailyGoal';
-import { AtAGlance } from './AtAGlance';
+import { AtAGlance } from '../components/AtAGlance';
+import { staggerContainer, fadeUpItem } from '../lib/motionVariants';
 
-export function AppIcon({
-  src,
-  name,
-  size = "md",
-}: {
-  src: string;
-  name: string;
-  size?: "sm" | "md";
-}) {
-  const [error, setError] = useState(false);
-  const dims =
-    size === "sm"
-      ? "w-6 h-6 rounded-lg text-[10px]"
-      : "w-10 h-10 rounded-xl text-xs";
-
-  if (error || !src) {
-    return (
-      <div
-        className={cn(
-          dims,
-          "bg-surface border border-border flex items-center justify-center font-bold text-text-muted shrink-0",
-        )}
-      >
-        {name.charAt(0)}
-      </div>
-    );
-  }
-
-  return (
-    <img src={src}
-      alt={name}
-      onError={() => setError(true)}
-      className={cn(
-        dims,
-        "object-contain bg-surface border border-border p-1 shrink-0 shadow-sm",
-      )}
-    />
-  );
-}
+const containerVariants = staggerContainer(0.06);
+const itemVariants = fadeUpItem(16, 0.25);
 
 const AppRow: React.FC<{ app: AppUsage; onClick: (app: AppUsage) => void }> = ({
   app,
@@ -221,7 +167,10 @@ export function Dashboard() {
   const handleSaveFeeling = async () => {
     if (!feeling.trim()) return;
     setIsSavingFeeling(true);
-    await saveFeelingLog(selectedData.date, feeling);
+    // The history response only carries `date` (a display label like "Aug
+    // 13") and `fullDate` — the server keys documents by a "yyyy-MM-dd"
+    // dateKey derived from fullDate, so that's what has to be sent here.
+    await saveFeelingLog(format(selectedData.fullDate, 'yyyy-MM-dd'), feeling);
     setIsSavingFeeling(false);
     setSavedFeeling(true);
     setTimeout(() => setSavedFeeling(false), 2000);
@@ -340,7 +289,36 @@ export function Dashboard() {
 
       {/* At A Glance AI Summary Widget */}
       <AtAGlance apps={selectedData.apps} totalTimeMs={selectedData.totalTimeMs} />
-      
+
+      {/* Daily Reflection */}
+      <div className="bg-surface border border-border rounded-3xl p-5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex items-center gap-2 text-text-muted shrink-0 sm:w-48">
+          <Smile className="w-4 h-4 text-google-yellow" />
+          <span className="text-xs font-bold uppercase tracking-wider">How was today?</span>
+        </div>
+        <input
+          type="text"
+          value={feeling}
+          onChange={(e) => setFeeling(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleSaveFeeling()}
+          placeholder="Jot down a quick note about today..."
+          maxLength={2000}
+          className="flex-1 bg-bg border border-border rounded-xl px-3 py-2 text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-google-blue transition-colors"
+        />
+        <button
+          onClick={handleSaveFeeling}
+          disabled={isSavingFeeling || !feeling.trim()}
+          className="flex items-center justify-center gap-2 bg-google-blue hover:bg-google-blue/90 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+        >
+          {isSavingFeeling ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : savedFeeling ? (
+            <Check className="w-4 h-4" />
+          ) : null}
+          {isSavingFeeling ? 'Saving...' : savedFeeling ? 'Saved' : 'Save'}
+        </button>
+      </div>
+
       <motion.div
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
         variants={containerVariants}

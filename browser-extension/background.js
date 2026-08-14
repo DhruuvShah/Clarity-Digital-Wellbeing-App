@@ -9,6 +9,30 @@ function getBrowserName() {
   return ua.includes('Edg/') ? 'Microsoft Edge' : 'Google Chrome';
 }
 
+// Collapses a hostname down to its registrable (eTLD+1) domain, e.g.
+// "chat.openai.com" -> "openai.com", "www.youtube.com" -> "youtube.com".
+// Not a full Public Suffix List implementation (that's a ~9000-entry table),
+// just enough to handle the common "co.uk"-style two-part suffixes so a site
+// like "bbc.co.uk" doesn't collapse to the meaningless "co.uk".
+const TWO_PART_SUFFIXES = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'ne', 'or', 'in', 'me']);
+function getRegistrableDomain(hostname) {
+  const parts = hostname.split('.');
+  if (parts.length <= 2) return hostname;
+  const second = parts[parts.length - 2];
+  return parts.slice(TWO_PART_SUFFIXES.has(second) ? -3 : -2).join('.');
+}
+
+// Which top-level site each tab currently has loaded, keyed by tabId. Every
+// background request a page fires off (CDN assets, analytics beacons,
+// backing APIs — e.g. claude.ai pulling from a-api.anthropic.com) shares
+// this same tabId, so attributing bytes to "the site this tab last
+// navigated to" rather than to each individual request's own hostname is
+// what keeps the Web Activity list to sites you actually visited instead of
+// every subresource domain those sites happen to talk to.
+const tabTopDomain = new Map();
+
+chrome.tabs.onRemoved.addListener((tabId) => tabTopDomain.delete(tabId));
+
 async function probePort(port) {
   try {
     const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(800) });
@@ -52,9 +76,21 @@ chrome.webRequest.onCompleted.addListener(
       return;
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-    // Don't let the extension's own reports back to Clarity, or the app's
-    // own local traffic, get counted as "browsing data".
+    // Don't let the extension's own reports back to Clarity get counted as
+    // "browsing data".
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return;
+
+    // Requests not tied to a visible tab (service-worker/background
+    // fetches, prefetches with no tab context) have no "site you're on" to
+    // attribute to.
+    if (details.tabId < 0) return;
+
+    if (details.type === 'main_frame') {
+      tabTopDomain.set(details.tabId, getRegistrableDomain(url.hostname));
+    }
+
+    const site = tabTopDomain.get(details.tabId);
+    if (!site) return; // haven't seen this tab navigate yet — skip rather than misattribute
 
     const headers = details.responseHeaders || [];
     const lengthHeader = headers.find((h) => h.name.toLowerCase() === 'content-length');
@@ -64,7 +100,7 @@ chrome.webRequest.onCompleted.addListener(
     // not a bug: MV3's webRequest API only exposes declared header sizes,
     // not actual bytes-on-the-wire for streamed content.
     if (bytes > 0) {
-      addBytes(url.hostname, bytes).catch(() => {});
+      addBytes(site, bytes).catch(() => {});
     }
   },
   { urls: ['<all_urls>'] },

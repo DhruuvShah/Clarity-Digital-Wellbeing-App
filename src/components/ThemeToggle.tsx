@@ -1,6 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { cn } from '../utils';
+import { cn } from '../lib/utils';
 
 const LIGHT_TITLEBAR = { color: '#ffffff', symbolColor: '#0f172a' };
 const DARK_TITLEBAR = { color: '#1e1e20', symbolColor: '#e3e3e3' };

@@ -2,19 +2,19 @@ import express from "express";
 import path from "path";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
-import { connectMongo, isMongoConnected } from "./server/db.js";
-import { authRouter } from "./server/auth.js";
-import { usageRouter } from "./server/usage.js";
-import { extensionRouter } from "./server/extension.js";
-import { startActivityTracker } from "./server/tracker.js";
-import { startNetworkTracker } from "./server/networkTracker.js";
+import { connectMongo, isMongoConnected } from "./db.js";
+import { authRouter } from "./auth.js";
+import { usageRouter } from "./usage.js";
+import { extensionRouter } from "./extension.js";
+import { startActivityTracker } from "./tracker.js";
+import { startNetworkTracker } from "./networkTracker.js";
 
-// In dev, tsx runs this file straight from the project root, so the default
+// In dev, `npm run dev` is invoked from the project root, so the default
 // process.cwd()-relative lookup finds .env there. In the packaged app,
 // server.cjs runs from inside resources/app.asar/dist, and process.cwd()
 // points at the app's install directory instead — so .env (bundled one
-// level up from this file, see package.json's build.files) has to be
-// located explicitly relative to this file rather than the cwd.
+// level up from the bundled output, see package.json's build.files) has to
+// be located explicitly relative to this file rather than the cwd.
 if (process.env.NODE_ENV === "production") {
   dotenv.config({ path: path.join(__dirname, "..", ".env") });
 } else {

@@ -30,7 +30,19 @@ extensionRouter.post("/track", async (req: Request, res: Response) => {
   }
 
   const { browserName, domain, bytes, tabTitle } = req.body || {};
-  if (!browserName || !domain || !bytes || bytes <= 0) {
+  // Reject non-string/out-of-range payloads outright — this endpoint takes
+  // no auth token (the extension has none to send), so it's reachable by
+  // any local process, and Mongo update operators like $inc/arrayFilters
+  // expect exactly these shapes. A non-string domain/browserName here isn't
+  // just malformed, it's a potential NoSQL query-shape injection vector.
+  const MAX_STRING_LEN = 512;
+  const MAX_BYTES_PER_REPORT = 10 * 1024 * 1024 * 1024; // 10 GB — anything above this is not a real single report
+  if (
+    typeof browserName !== "string" || browserName.length === 0 || browserName.length > MAX_STRING_LEN ||
+    typeof domain !== "string" || domain.length === 0 || domain.length > MAX_STRING_LEN ||
+    typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0 || bytes > MAX_BYTES_PER_REPORT ||
+    (tabTitle !== undefined && (typeof tabTitle !== "string" || tabTitle.length > MAX_STRING_LEN))
+  ) {
     return res.status(400).json({ error: "browserName, domain, and a positive bytes value are required" });
   }
 

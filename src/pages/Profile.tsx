@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PageTransition } from './PageTransition';
+import { PageTransition } from '../components/PageTransition';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Zap,
@@ -17,23 +17,14 @@ import {
 } from 'lucide-react';
 import { useDailyGoal } from '../hooks/useDailyGoal';
 import { useAppLimits } from '../hooks/useAppLimits';
-import { useHistoricalData, resetAllData } from '../db';
-import { formatDuration } from '../data';
-import { cn } from '../utils';
-import { AppIcon } from './Dashboard';
+import { useHistoricalData, resetAllData } from '../lib/db';
+import { formatDuration } from '../lib/data';
+import { cn } from '../lib/utils';
+import { AppIcon } from '../components/AppIcon';
+import { staggerContainer, fadeUpItem } from '../lib/motionVariants';
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 16 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.25, 0.1, 0.25, 1] as const } },
-};
+const containerVariants = staggerContainer(0.08);
+const itemVariants = fadeUpItem(16, 0.3);
 
 const baseAchievements = [
   {
@@ -70,7 +61,7 @@ const baseAchievements = [
   },
 ];
 
-import { ShareProfileModal } from './ShareProfileModal';
+import { ShareProfileModal } from '../components/ShareProfileModal';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Profile() {

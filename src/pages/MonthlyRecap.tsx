@@ -26,12 +26,12 @@ import {
   Sparkles,
   Flame,
 } from 'lucide-react';
-import { cn } from '../utils';
-import { formatDuration } from '../data';
-import { useHistoricalData } from '../db';
+import { cn } from '../lib/utils';
+import { formatDuration } from '../lib/data';
+import { useHistoricalData } from '../lib/db';
 import { useDailyGoal } from '../hooks/useDailyGoal';
-import { PageTransition } from "./PageTransition";
-import { EmptyState } from "./EmptyState";
+import { PageTransition } from "../components/PageTransition";
+import { EmptyState } from "../components/EmptyState";
 
 function ShareButton({ onClick }: { onClick: () => void }) {
   return (

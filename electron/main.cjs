@@ -94,7 +94,14 @@ app.whenReady().then(() => {
     createWindow(currentPort);
   } else {
     const serverPath = path.join(__dirname, '../dist/server.cjs');
-    serverProcess = fork(serverPath, [], { env: { ...process.env, NODE_ENV: 'production' } });
+    // The shipped .env's JWT_SECRET is identical across every install of
+    // this app (it's bundled into the installer) — passing this path lets
+    // the server generate and persist its own machine-local secret instead,
+    // so a token forged with the shipped value can't authenticate against
+    // a real installation. See server/auth.ts.
+    serverProcess = fork(serverPath, [], {
+      env: { ...process.env, NODE_ENV: 'production', CLARITY_USER_DATA_DIR: app.getPath('userData') },
+    });
 
     serverProcess.on('message', (msg) => {
       if (msg && msg.type === 'server-started') {

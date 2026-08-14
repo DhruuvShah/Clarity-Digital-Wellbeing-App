@@ -1,9 +1,9 @@
 import { useState, useRef, useCallback } from 'react';
 import { toBlob } from 'html-to-image';
 import { X, Copy, Check } from 'lucide-react';
-import { AppUsage } from '../types';
-import { formatDuration } from '../data';
-import { AppIcon } from './Dashboard';
+import { AppUsage } from '../lib/types';
+import { formatDuration } from '../lib/data';
+import { AppIcon } from './AppIcon';
 
 export function DailyShareModal({
   apps,

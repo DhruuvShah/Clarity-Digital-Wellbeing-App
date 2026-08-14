@@ -1,7 +1,7 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { Wifi } from 'lucide-react';
-import { formatDuration } from '../data';
-import { AppUsage } from '../types';
+import { formatDuration } from '../lib/data';
+import { AppUsage } from '../lib/types';
 
 const COLORS = ['#4285f4', '#34a853', '#fbbc05', '#ea4335', '#a142f4', '#00acc1', '#ff7043', '#9e9e9e'];
 
