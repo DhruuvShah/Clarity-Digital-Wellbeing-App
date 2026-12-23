@@ -1,3 +1,5 @@
+import { Lens } from '../components/Lens'
+import { Button } from '../components/Button'
 import { ActivityChart } from '../components/ActivityChart'
 import { lastMonth } from '../lib/period'
 import { Link } from 'react-router-dom'
@@ -63,8 +65,8 @@ export function WebActivity() {
     <PageTransition className="overview web-page">
       <header className="page-head">
         <h1>Web activity</h1>
-        <Link to="/architecture" className="chip">Connect browser</Link>
-        <button className="tool" disabled={isClearing} title="Clear all website history" onClick={handleClearWebActivity}><RotateCcw/></button>
+        <Link to="/architecture" className="chip"><Lens strength={6}/>Connect browser</Link>
+        <Button className="tool" disabled={isClearing} title="Clear all website history" onClick={handleClearWebActivity}><RotateCcw/></Button>
       </header>
       <div className="panel web-chart">
         <div><span className="kicker">{index?format(todayData.fullDate,'EEEE, MMM d'):'Today'}</span>

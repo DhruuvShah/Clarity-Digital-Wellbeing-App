@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { Lens } from './Lens'
 import { motion, useReducedMotion } from 'motion/react'
 import { NavLink, useLocation } from 'react-router-dom';
@@ -79,14 +80,14 @@ export function Topbar() {
       </NavLink>)}
     </nav>
     <div className="tools">
-      {window.clarityUpdater && <button className={'tool update '+(ready?'ready':'')} title={updateState==='error'?updateError || 'Retry':updateLabel[updateState]}
+      {window.clarityUpdater && <Button className={'tool update '+(ready?'ready':'')} title={updateState==='error'?updateError || 'Retry':updateLabel[updateState]}
         aria-label={updateLabel[updateState]} onClick={handleUpdateClick} disabled={busy}>
         {busy?<RefreshCw className="animate-spin"/>:<Download/>}
         {(ready || updateState==='downloading') && <span>{updateLabel[updateState]}</span>}
-      </button>}
+      </Button>}
       <ThemeToggle/>
-      <NavLink className="tool" to="/architecture" title="Connect extension and get help"><CircleHelp/></NavLink>
-      <NavLink className="tool profile-link" to="/profile" title="Profile and settings"><UserRound/></NavLink>
+      <NavLink className="tool" to="/architecture" title="Connect extension and get help"><Lens strength={6}/><CircleHelp/></NavLink>
+      <NavLink className="tool profile-link" to="/profile" title="Profile and settings"><Lens strength={6}/><UserRound/></NavLink>
     </div>
   </header>
 }

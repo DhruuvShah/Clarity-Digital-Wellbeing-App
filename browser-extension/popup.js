@@ -1,15 +1,28 @@
 import { mountGlass } from './glass.js'
-mountGlass(document.querySelector('.lens-fill'))
-const button = document.querySelector('button')
-async function refresh() {
+document.querySelectorAll('.lens-fill').forEach(el=>mountGlass(el))
+const mode = document.querySelector('#mode')
+const button = document.querySelector('footer button')
+let local = false
+async function refresh(message='sync') {
   if (button.disabled) return
-  button.disabled = true
-  const data = await chrome.runtime.sendMessage('sync').catch(()=>null)
+  mode.disabled = button.disabled = true
+  const data = await chrome.runtime.sendMessage(message).catch(()=>null)
   const status = document.querySelector('#status')
   status.textContent = data?.status || 'Could not connect'
   status.classList.toggle('live',data?.status === 'Connected')
   document.querySelector('#site').textContent = data?.active || 'Paused'
   document.querySelector('#sync').textContent = data?.count ? data.count+' pending' : data?.synced ? 'Synced '+new Date(data.synced).toLocaleTimeString() : 'No reports yet'
+  mode.disabled = !data
+  local = Boolean(data?.local)
+  document.querySelector('#choice').textContent = data?.local ? 'Connect to desktop' : 'Browser only'
+  document.querySelector('#action').textContent = data?.local ? 'Refresh' : 'Sync now'
+  document.querySelector('#note').textContent = 'Takt '+chrome.runtime.getManifest().version+' · '+(data?.local
+    ? 'Session totals stay in this browser and clear on restart or mode change.'
+    : 'Browser only works without the desktop app. It keeps separate session totals.')
+  if (data?.local) {
+    const ms = data.today?.ms || 0
+    document.querySelector('#sync').textContent = 'Today · '+Math.floor(ms/60000)+'m '+Math.floor(ms/1000%60)+'s · '+((data.today?.bytes || 0)/1048576).toFixed(1)+' MB'
+  }
   const minute = Math.floor(Date.now()/60000)
   const samples = Array.from({length:30},(_,i)=>data?.minutes?.[minute-29+i] || 0)
   const seconds = Math.floor(samples.reduce((a,b)=>a+b,0)/1000)
@@ -23,6 +36,7 @@ async function refresh() {
   }))
   button.disabled = false
 }
-button.onclick = refresh
+button.onclick = ()=>refresh()
+mode.onclick = ()=>refresh(local?'desktop':'local')
 refresh()
 setInterval(refresh, 15000)

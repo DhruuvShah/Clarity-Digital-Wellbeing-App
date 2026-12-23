@@ -49,13 +49,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Install published Dayarc 1.2.1
+      - name: Install published Takt 1.3.0
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = "$env:RUNNER_TEMP\Dayarc-Setup.exe"
-          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.1/Dayarc-Setup.exe" -OutFile $exe
-          if ((Get-FileHash $exe).Hash -ne '8570cbc2869fe79fdfae70765c1e4f9d68d51968a554a297d033765049e62d61') { throw 'Unexpected Dayarc installer' }
+          $exe = "$env:RUNNER_TEMP\Takt-Setup.exe"
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.3.0/Takt-Setup.exe" -OutFile $exe
+          if ((Get-FileHash $exe).Hash -ne '7B9B2CB8E45904016C554B2B15C0D77CFF83EFAA5B596738D772942DF54BDCA9') { throw 'Unexpected Takt installer' }
           $installer = Start-Process -FilePath $exe -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
           if ($installer.ExitCode) { throw "NSIS returned $($installer.ExitCode)" }
           npm install --prefix "$env:RUNNER_TEMP\driver" --no-audit --no-fund --ignore-scripts playwright-core@1.62.1 '@electron/asar@3.4.1'

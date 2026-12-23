@@ -1,3 +1,4 @@
+import { Button } from '../components/Button'
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -80,14 +81,14 @@ export function Login() {
             />
           </div>
 
-          <button
+          <Button
             type="submit"
             disabled={submitting || !email.trim() || !password}
             className="w-full py-3.5 bg-google-blue hover:bg-google-blue/90 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed mt-2"
           >
             <span>{submitting ? 'Signing in…' : 'Sign In'}</span>
             {!submitting && <ArrowRight className="w-4 h-4" />}
-          </button>
+          </Button>
         </form>
 
         <div className="mt-6 p-3 bg-bg border border-border rounded-xl flex items-center gap-2.5 text-text-muted text-xs font-medium">

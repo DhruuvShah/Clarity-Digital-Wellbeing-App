@@ -1,4 +1,4 @@
-const { dialog, app, BrowserWindow, ipcMain } = require('electron');
+const { dialog, shell, app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const { fork } = require('child_process');
 
@@ -45,6 +45,14 @@ ipcMain.handle('window:set-titlebar-overlay', (event, colors) => {
     mainWindow.setTitleBarOverlay(colors);
   }
 });
+
+ipcMain.handle('extension:folder', async () => {
+  const folder = app.isPackaged ? path.join(process.resourcesPath, 'Takt-Extension')
+    : path.join(__dirname, '..', 'browser-extension')
+  const error = await shell.openPath(folder)
+  if (error) throw new Error(error)
+  return folder
+})
 
 function setupAutoUpdater() {
   // electron-updater needs the app-update.yml that electron-builder writes

@@ -1,3 +1,4 @@
+import { Button } from '../components/Button'
 import { motion, useReducedMotion } from 'motion/react'
 import { Lens } from '../components/Lens'
 import { useEffect, useState } from 'react'
@@ -50,7 +51,7 @@ export function Reminders() {
     const timer = setInterval(()=>tick().catch(console.error),15000)
     return ()=>{ running=false; clearInterval(timer) }
   },[id])
-  return message ? <button className="fixed z-50 bottom-5 right-5 chip" onClick={()=>show('')}>{message} ×</button> : null
+  return message ? <Button className="fixed z-50 bottom-5 right-5 chip" onClick={()=>show('')}>{message} ×</Button> : null
 }
 
 export function BedtimeFocus() {
@@ -79,13 +80,13 @@ export function BedtimeFocus() {
             transition={reduced ? {duration:0} : {type:'spring',stiffness:445,damping:32}}>
             <Lens/>
           </motion.span>
-          {options.map(m=><button key={m} aria-pressed={m===duration} onClick={()=>choose(m)}>{m} min</button>)}
+          {options.map(m=><Button key={m} aria-pressed={m===duration} onClick={()=>choose(m)}>{m} min</Button>)}
         </div>}
-        <button className="chip primary" onClick={()=>{
+        <Button className="chip primary" onClick={()=>{
           localStorage.setItem(id+"-minutes",String(duration))
           const end = active?0:Date.now()+duration*60000
           setNow(Date.now()); setUntil(end); localStorage.setItem(id+'-focus',String(end))
-        }}>{active?<Square/>:<Play/>}{active?'End session':'Start focus'}</button>
+        }}>{active?<Square/>:<Play/>}{active?'End session':'Start focus'}</Button>
       </div>
     </section>
     <section className="panel bedtime">
@@ -94,7 +95,7 @@ export function BedtimeFocus() {
         <input type="time" className="chip" value={bed} aria-label="Bedtime" onChange={e=>{
           setBed(e.target.value); localStorage.setItem(id+'-bedtime',e.target.value)
         }}/>
-        {bed && <button onClick={()=>{setBed('');localStorage.removeItem(id+'-bedtime')}}>Turn off</button>}
+        {bed && <Button onClick={()=>{setBed('');localStorage.removeItem(id+'-bedtime')}}>Turn off</Button>}
       </div>
       <p className="text-text-muted mt-4">Keep Takt open or minimized for reminders. Your Windows sound and app settings stay unchanged.</p>
     </section>

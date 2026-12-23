@@ -36,7 +36,7 @@ async function upgrade() {
     assert(assets.includes(name), 'Missing ' + name)
   }
   const directory = path.join(process.env.LOCALAPPDATA, 'Programs', 'dayarc')
-  const executablePath = path.join(directory, 'Dayarc.exe')
+  const executablePath = path.join(directory, 'Takt.exe')
   const app = await _electron.launch({ executablePath, timeout: 45000 })
   app.process().stderr.on('data', text => {
     const line = String(text).split('\n')[0]
@@ -45,7 +45,7 @@ async function upgrade() {
   const previousPid = app.process().pid
   const page = await app.firstWindow()
   page.on('pageerror', error => console.error(error.message))
-  assert.equal(await app.evaluate(({ app }) => app.getVersion()), '1.2.1')
+  assert.equal(await app.evaluate(({ app }) => app.getVersion()), '1.3.0')
   await page.locator('input').first().waitFor()
   const origin = new URL(page.url()).origin
   await page.goto(origin + '/register')
@@ -53,10 +53,10 @@ async function upgrade() {
     await page.locator('input').nth(i).fill(value)
   }
   await page.locator('form button[type=submit]').click()
-  await page.getByText('Launch Dayarc', {exact:true}).click()
+  await page.getByText('Launch Takt', {exact:true}).click()
   // Wait for onboarding and the first dashboard effects, then commit the
-  // daily goal through the installed Dayarc UI before taking the baseline.
-  await page.locator('.hero-goal').click()
+  // daily goal through the installed Takt UI before taking the baseline.
+  await page.locator('.goal-link').click()
   await page.getByLabel('Daily goal in hours').fill('4')
   const token = await page.evaluate(()=>localStorage.getItem('clarity_auth_token'))
   assert(token)
@@ -98,7 +98,7 @@ async function upgrade() {
   const history = async ()=>(await read('usage/history')).history.find(row=>row.feelingLog===log)
   const before = await history()
   assert.equal(before.apps.find(a=>a.id==='chrome').tabs[0].timeSpentMs,45000)
-  console.log('Verified Dayarc 1.2.1 with saved profile, log, browser history and preferences')
+  console.log('Verified Takt 1.3.0 with saved profile, log, browser history and preferences')
   console.log('Waiting for automatic download of', expected)
   const ready = page.getByRole('button', {name:'Restart to Update'})
   await ready.waitFor({timeout:180000}).catch(async error => {
@@ -121,6 +121,12 @@ async function upgrade() {
     if (!pid || Number(pid) === previousPid) continue
     const manifest = JSON.parse(asar.extractFile(path.join(directory,'resources','app.asar'),'package.json').toString())
     assert.equal(manifest.version, expected)
+    const bundled = path.join(directory,'resources','Takt-Extension')
+    assert.equal(require(path.join(bundled,'manifest.json')).version,expected)
+    for(const file of ['background.js','popup.js','popup.html','glass.js','glass.css','geist.woff2']) {
+      assert(require('node:fs').existsSync(path.join(bundled,file)),file)
+    }
+    console.log('Verified packaged browser extension',expected)
     const health = await fetch(origin+'/api/health').catch(()=>null)
     if (!health?.ok || (await health.json()).service !== 'dayarc') continue
     // Only the restarted renderer can restore the active account before our first /me call.

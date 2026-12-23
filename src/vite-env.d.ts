@@ -19,6 +19,7 @@ interface TitleBarOverlayColors {
 }
 
 interface ClarityWindowAPI {
+  openExtensionFolder: () => Promise<string>;
   setTitleBarOverlay: (colors: TitleBarOverlayColors) => Promise<void>;
 }
 

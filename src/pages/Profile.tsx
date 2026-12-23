@@ -1,3 +1,4 @@
+import { Button } from '../components/Button'
 import { LogOut } from 'lucide-react'
 import { Typography } from '../components/Typography'
 import { useState } from 'react';
@@ -226,12 +227,12 @@ export function Profile() {
               </p>
             </div>
           </div>
-          <button
+          <Button
             onClick={() => setSelectedTab('alerts')}
             className="text-xs font-bold px-3 py-1.5 rounded-xl bg-surface border border-current hover:opacity-80 transition-opacity cursor-pointer whitespace-nowrap"
           >
             View Alert Details
-          </button>
+          </Button>
         </motion.div>
       )}
 
@@ -240,7 +241,7 @@ export function Profile() {
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] as const }}
-        className="bg-surface border border-border rounded-3xl p-6 md:p-8 shadow-xs relative overflow-hidden"
+        className="identity-panel bg-surface border border-border rounded-3xl p-6 md:p-8 relative overflow-hidden"
       >
 
 
@@ -248,9 +249,9 @@ export function Profile() {
           {/* Avatar & Identity */}
           <div className="flex items-center gap-5">
             <div className="relative">
-              <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-linear-to-br from-[#fb5d27] via-[#feb773] to-[#fb6628] p-0.5 shadow-lg flex items-center justify-center">
-                <div className="w-full h-full bg-surface rounded-[14px] flex items-center justify-center overflow-hidden backdrop-blur-md">
-                  <span className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-linear-to-br from-[#fb5d27] to-[#fb6628] font-display">{avatarInitials}</span>
+              <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl profile-avatar border border-border flex items-center justify-center">
+                <div className="w-full h-full rounded-[14px] flex items-center justify-center overflow-hidden">
+                  <span className="text-3xl md:text-4xl font-black text-text-main font-display">{avatarInitials}</span>
                 </div>
               </div>
             </div>
@@ -271,15 +272,15 @@ export function Profile() {
           </div>
 
           {/* Quick Action Controls */}
-          <div className="flex items-center gap-3 shrink-0">
-            <button
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Button
               onClick={() => setShowShareModal(true)}
-              className="flex items-center gap-2 bg-google-blue text-white hover:bg-google-blue/90 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+              className="flex items-center gap-2 bg-google-blue text-primary-text hover:bg-google-blue/90 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-white" />
               Share Profile
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={handleResetData}
               disabled={isResetting}
               className="flex items-center gap-2 bg-surface-hover text-text-main hover:bg-border-strong border border-border px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -287,8 +288,8 @@ export function Profile() {
             >
               <RotateCcw className={cn('w-4 h-4', isResetting && 'animate-spin')} />
               {isResetting ? 'Resetting...' : 'Reset Data'}
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => {
                 if (window.confirm('Are you sure you want to log out?')) {
                   logout();
@@ -299,7 +300,7 @@ export function Profile() {
             >
               <LogOut className="w-4 h-4" />
               Sign out
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -327,42 +328,39 @@ export function Profile() {
       </motion.div>
 
       {/* Profile Navigation Tabs */}
-      <div className="flex border-b border-border gap-6">
-        <button
+      <div className="flex flex-wrap gap-2">
+        <Button
           onClick={() => setSelectedTab('stats')}
           className={cn(
-            'pb-3 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer',
-            selectedTab === 'stats' ? 'text-google-blue' : 'text-text-muted hover:text-text-main'
+            'px-5 py-2.5 text-sm font-medium rounded-full transition-all relative cursor-pointer',
+            selectedTab === 'stats' ? 'bg-secondary text-secondary-text' : 'text-text-muted hover:text-text-main'
           )}
         >
           Summary
-          {selectedTab === 'stats' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-google-blue rounded-full" />}
-        </button>
+        </Button>
 
-        <button
+        <Button
           onClick={() => setSelectedTab('badges')}
           className={cn(
-            'pb-3 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer',
-            selectedTab === 'badges' ? 'text-google-blue' : 'text-text-muted hover:text-text-main'
+            'px-5 py-2.5 text-sm font-medium rounded-full transition-all relative cursor-pointer',
+            selectedTab === 'badges' ? 'bg-secondary text-secondary-text' : 'text-text-muted hover:text-text-main'
           )}
         >
           Badges & Trophies ({activeAchievements.filter((a) => a.unlocked).length}/{baseAchievements.length})
-          {selectedTab === 'badges' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-google-blue rounded-full" />}
-        </button>
+        </Button>
 
-        <button
+        <Button
           onClick={() => setSelectedTab('alerts')}
           className={cn(
-            'pb-3 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer flex items-center gap-1.5',
-            selectedTab === 'alerts' ? 'text-google-blue' : 'text-text-muted hover:text-text-main'
+            'px-5 py-2.5 text-sm font-medium rounded-full transition-all relative cursor-pointer flex items-center gap-1.5',
+            selectedTab === 'alerts' ? 'bg-secondary text-secondary-text' : 'text-text-muted hover:text-text-main'
           )}
         >
           Alerts & Quotas
           {appLimitAlerts.length > 0 && (
             <span className="w-2 h-2 rounded-full bg-google-red" />
           )}
-          {selectedTab === 'alerts' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-google-blue rounded-full" />}
-        </button>
+        </Button>
       </div>
 
       {/* Tab Content */}

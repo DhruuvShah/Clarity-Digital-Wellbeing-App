@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { useState, useRef, useCallback } from 'react';
 import { toBlob } from 'html-to-image';
 import { X, Copy, Check } from 'lucide-react';
@@ -55,13 +56,13 @@ export function DailyShareModal({
   return (
     <div className="fixed inset-0 z-50 bg-bg/90 backdrop-blur-md flex items-center justify-center p-4">
       <div className="w-full max-w-2xl bg-surface border border-border rounded-3xl p-8 shadow-2xl relative">
-        <button
+        <Button
           onClick={onClose}
           className="absolute top-6 right-6 p-2 rounded-full hover:bg-surface-hover text-text-muted transition-colors"
           aria-label="Close share modal"
         >
           <X className="w-5 h-5" />
-        </button>
+        </Button>
 
         <h2 className="text-2xl font-bold text-text-main mb-6">Share Daily Progress</h2>
 
@@ -135,13 +136,13 @@ export function DailyShareModal({
         </div>
 
         <div className="flex justify-center gap-4">
-          <button
+          <Button
             onClick={handleCopy}
             className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-text px-6 py-3 rounded-3xl font-bold transition-all shadow-sm"
           >
             {copied ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
             {copied ? 'Copied to Clipboard' : 'Copy Image'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

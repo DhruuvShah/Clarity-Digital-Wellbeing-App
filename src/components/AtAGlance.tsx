@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { apiRequest } from '../lib/api';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -69,14 +70,14 @@ export function AtAGlance({ apps, totalTimeMs }: { apps: AppUsage[]; totalTimeMs
 
         <div>
           {!summary && !loading && !error && (
-            <button
+            <Button
               onClick={handleGenerate}
               className="group relative inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-surface hover:bg-surface-hover border border-google-blue/40 hover:border-google-blue text-xs font-bold text-text-main shadow-xs transition-all cursor-pointer whitespace-nowrap overflow-hidden"
             >
               <div className="absolute inset-0 bg-linear-to-r from-google-blue/10 via-purple-500/10 to-google-green/10 opacity-0 group-hover:opacity-100 transition-opacity" />
               <GeminiSparkleIcon className="w-3.5 h-3.5 relative z-10 transition-transform group-hover:scale-110" />
               <span className="relative z-10 font-display">Generate Summary</span>
-            </button>
+            </Button>
           )}
 
           {loading && (

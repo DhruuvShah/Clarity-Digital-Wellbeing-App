@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { useEffect, useState } from 'react'
 import { Sun, Moon } from 'lucide-react'
 export function ThemeToggle() {
@@ -9,8 +10,8 @@ export function ThemeToggle() {
       ? {color:'#121214',symbolColor:'#eeeeed'}
       : {color:'#f6f5f2',symbolColor:'#19191a'})
   },[dark])
-  return <button role="switch" aria-checked={dark} aria-label="Dark mode" className="tool"
+  return <Button role="switch" aria-checked={dark} aria-label="Dark mode" className="tool"
     onClick={()=>set(!dark)} title={dark?'Light mode':'Dark mode'}>
     {dark?<Sun/>:<Moon/>}
-  </button>
+  </Button>
 }

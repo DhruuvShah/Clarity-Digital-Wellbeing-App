@@ -11,5 +11,6 @@ contextBridge.exposeInMainWorld('clarityUpdater', {
 });
 
 contextBridge.exposeInMainWorld('clarityWindow', {
+  openExtensionFolder: () => ipcRenderer.invoke('extension:folder'),
   setTitleBarOverlay: (colors) => ipcRenderer.invoke('window:set-titlebar-overlay', colors),
 });

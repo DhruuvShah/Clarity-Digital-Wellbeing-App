@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { useState } from 'react'
 import { format } from 'date-fns'
 import { Lens } from './Lens'
@@ -25,8 +26,8 @@ export function ActivityChart({days,index,select,web=false,initialPeriod}:{days:
     <div className="plot-head">
       <div><h2>{hourly?'Hourly activity':web?'Website time':'Screen time'}</h2><p>{hint}</p></div>
       <div className="segmented" role="group" aria-label="Chart period">
-        {(web?['7D','30D']:['24H','7D','30D']).map(t=><button key={t} aria-pressed={span===t} onClick={()=>{change(t);point(null)}}>
-          {span===t && <Lens strength={7}/>}<span>{t}</span></button>)}
+        {(web?['7D','30D']:['24H','7D','30D']).map(t=><Button key={t} aria-pressed={span===t} onClick={()=>{change(t);point(null)}}>
+          <span>{t}</span></Button>)}
       </div>
     </div>
     <div className="bars" onMouseLeave={()=>point(null)}>
@@ -36,12 +37,12 @@ export function ActivityChart({days,index,select,web=false,initialPeriod}:{days:
         const show=series.length===7 || i%(hourly?4:5)===0 || i===series.length-1
         const visibleValue=s.value>0
         const label=(hourly?s.label:format(days[s.id].fullDate,'MMM d'))+' · '+formatDuration(s.value)
-        return <button key={span+i} className={s.selected?'selected':''} aria-label={label}
+        return <Button chart key={span+i} className={s.selected?'selected':''} aria-label={label}
           onFocus={()=>point(i)} onBlur={()=>point(null)} onMouseEnter={()=>point(i)}
           onClick={()=>{point(i); if(!hourly)select(s.id)}}>
-          <i style={{height:s.value/ceiling*100+'%',minHeight:visibleValue?5:2}}/>
+          <i style={{height:s.value/ceiling*100+'%',minHeight:visibleValue?5:2}}><Lens radius={5} strength={3}/></i>
           {show && <span>{hourly?s.label.slice(0,2):s.label}</span>}
-        </button>
+        </Button>
       })}
       {!peak && <div className="chart-empty">{hourly && day.totalTimeMs>0?'Hourly detail starts with Takt 1.3':web?'No website time recorded':'No screen time recorded'}</div>}
     </div>

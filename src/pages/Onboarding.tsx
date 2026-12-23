@@ -1,3 +1,4 @@
+import { Button } from '../components/Button'
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -89,14 +90,14 @@ export function Onboarding() {
                   <span>Tracking runs while Takt is open or minimized.</span>
                 </div>
 
-                <button
+                <Button
                   type="submit"
                   disabled={!name.trim() || submitting}
                   className="w-full py-3.5 bg-google-blue hover:bg-google-blue/90 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed mt-2"
                 >
                   <span>{submitting ? 'Saving…' : 'Launch Takt'}</span>
                   {!submitting && <ArrowRight className="w-4 h-4" />}
-                </button>
+                </Button>
               </form>
       </motion.div>
     </div>

@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { useState, useRef } from 'react';
 import {
   X,
@@ -262,12 +263,12 @@ export function ShareProfileModal({
     <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
       <div className="w-full max-w-4xl px-4 md:px-8 flex items-center gap-4 md:gap-8 relative">
         {/* Left Arrow */}
-        <button
+        <Button
           onClick={prevSlide}
           className="w-12 h-12 rounded-full bg-surface/20 hover:bg-surface/40 flex items-center justify-center transition-all duration-300 text-white shrink-0 cursor-pointer"
         >
           <ChevronLeft className="w-6 h-6" />
-        </button>
+        </Button>
 
         {/* Card Container */}
         <div className="flex-1 relative aspect-4/3 max-h-[70vh] flex items-center justify-center">
@@ -277,37 +278,37 @@ export function ShareProfileModal({
         </div>
 
         {/* Right Arrow */}
-        <button
+        <Button
           onClick={nextSlide}
           className="w-12 h-12 rounded-full bg-surface/20 hover:bg-surface/40 flex items-center justify-center transition-all duration-300 text-white shrink-0 cursor-pointer"
         >
           <ChevronRight className="w-6 h-6" />
-        </button>
+        </Button>
 
         {/* Bottom Floating Action Bar */}
         <div className={cn("absolute -bottom-20 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full p-2 shadow-2xl border", isDark ? "bg-[#1e1e20] border-zinc-700 text-white" : "bg-white border-slate-200 text-slate-800")}>
-          <button
+          <Button
             onClick={handleCopyImage}
             className="flex items-center gap-2 px-6 py-3 hover:bg-surface-hover rounded-full transition-all duration-300 font-bold text-sm cursor-pointer"
           >
             {copied ? <Check className="w-4 h-4 text-google-green" /> : <Copy className="w-4 h-4" />}
             {copied ? 'Copied image!' : 'Copy image'}
-          </button>
+          </Button>
           <div className="w-px h-8 bg-border mx-1" />
-          <button
+          <Button
             onClick={handleDownloadImage}
             className="p-3 hover:bg-surface-hover rounded-full transition-all duration-300 cursor-pointer"
             title="Download Slide PNG"
           >
             <Download className="w-5 h-5" />
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={onClose}
             className="p-3 hover:bg-surface-hover rounded-full transition-all duration-300 ml-2 bg-surface cursor-pointer"
             title="Close"
           >
             <X className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
 
         {/* Slide Indicators */}

@@ -1,3 +1,4 @@
+import { Button } from '../components/Button'
 import { Lens } from '../components/Lens'
 import { useState, useRef, useEffect } from 'react';
 import { PageTransition } from '../components/PageTransition';
@@ -47,7 +48,7 @@ function CustomAppDropdown({
 
   return (
     <div className="relative w-full" ref={dropdownRef}>
-      <button
+      <Button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="w-full flex items-center justify-between gap-2 bg-surface border border-border hover:border-border-strong rounded-2xl p-3 text-xs text-text-main font-bold focus:outline-none transition-all duration-300 shadow-sm"
@@ -56,12 +57,12 @@ function CustomAppDropdown({
           {selectedApp ? selectedApp.name : "Choose an app..."}
         </span>
         <ChevronDown className="w-4 h-4 text-text-muted" />
-      </button>
+      </Button>
 
       {isOpen && (
         <div className="absolute top-full left-0 mt-1 w-full bg-surface border border-border rounded-2xl shadow-xl py-1 z-50 animate-in fade-in zoom-in-95 duration-200 max-h-48 overflow-y-auto scrollbar-thin">
           {options.map((opt) => (
-            <button
+            <Button
               key={opt.id}
               onClick={() => {
                 onChange(opt.id);
@@ -75,7 +76,7 @@ function CustomAppDropdown({
               )}
             >
               {opt.name}
-            </button>
+            </Button>
           ))}
           {options.length === 0 && (
             <div className="px-3 py-2 text-xs text-text-muted font-bold">
@@ -179,7 +180,7 @@ export function TimersLimits() {
       <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs transition-all duration-200 space-y-5">
         <div className="flex items-center justify-between border-b border-border pb-4">
           <div className="flex items-center gap-4">
-            <button
+            <Button
               onClick={() => setActiveTab('app')}
               className={cn(
                 "flex items-center gap-2 pb-2 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer",
@@ -189,8 +190,8 @@ export function TimersLimits() {
               <Laptop className="w-4 h-4" />
               Desktop App Limits ({Object.keys(appLimits).length})
               {activeTab === 'app' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-google-blue rounded-full" />}
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() => setActiveTab('web')}
               className={cn(
                 "flex items-center gap-2 pb-2 text-xs font-bold uppercase tracking-wider transition-all relative cursor-pointer",
@@ -200,23 +201,23 @@ export function TimersLimits() {
               <Globe className="w-4 h-4" />
               Web Domain Limits ({Object.keys(webLimits).length})
               {activeTab === 'web' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-google-blue rounded-full" />}
-            </button>
+            </Button>
           </div>
 
           {activeTab === 'app' ? (
-            <button
+            <Button
               onClick={() => setShowAddAppModal(true)}
               className="flex items-center gap-1.5 text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white px-3.5 py-1.5 rounded-xl transition-colors shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add App Limit
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               onClick={() => setShowAddWebModal(true)}
               className="flex items-center gap-1.5 text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white px-3.5 py-1.5 rounded-xl transition-colors shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add Web Domain Limit
-            </button>
+            </Button>
           )}
         </div>
 
@@ -269,13 +270,13 @@ export function TimersLimits() {
                                 remaining
                               </div>
                             </div>
-                            <button
+                            <Button
                               onClick={() => setAppLimit(app.id, undefined)}
                               className="p-2 text-text-muted hover:text-google-red hover:bg-surface rounded-xl transition-all duration-300 cursor-pointer"
                               title="Delete limit"
                             >
                               <Trash2 className="w-4 h-4" />
-                            </button>
+                            </Button>
                           </div>
                         </div>
                         <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden">
@@ -337,13 +338,13 @@ export function TimersLimits() {
                               {formatDuration(Math.max(0, limitMs - spentMs))} remaining
                             </div>
                           </div>
-                          <button
+                          <Button
                             onClick={() => setWebLimit(domain, undefined)}
                             className="p-2 text-text-muted hover:text-google-red hover:bg-surface rounded-xl transition-all duration-300 cursor-pointer"
                             title="Delete domain limit"
                           >
                             <Trash2 className="w-4 h-4" />
-                          </button>
+                          </Button>
                         </div>
                       </div>
                       <div className="w-full bg-surface h-1.5 rounded-full overflow-hidden">
@@ -369,9 +370,9 @@ export function TimersLimits() {
           <div className="bg-surface border border-border rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-text-main font-display">Add Desktop App Limit</h3>
-              <button onClick={() => setShowAddAppModal(false)} className="p-1 hover:bg-surface-hover rounded-xl text-text-muted">
+              <Button onClick={() => setShowAddAppModal(false)} className="p-1 hover:bg-surface-hover rounded-xl text-text-muted">
                 <X className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
             <div className="space-y-3">
               <div>
@@ -392,12 +393,12 @@ export function TimersLimits() {
               </div>
             </div>
             <div className="flex gap-2 justify-end pt-2">
-              <button onClick={() => setShowAddAppModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold border border-border text-text-muted hover:bg-surface-hover">
+              <Button onClick={() => setShowAddAppModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold border border-border text-text-muted hover:bg-surface-hover">
                 Cancel
-              </button>
-              <button onClick={handleAddAppLimit} disabled={!newLimitApp} className="px-4 py-2 rounded-xl text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white disabled:opacity-40">
+              </Button>
+              <Button onClick={handleAddAppLimit} disabled={!newLimitApp} className="px-4 py-2 rounded-xl text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white disabled:opacity-40">
                 Save Limit
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -409,9 +410,9 @@ export function TimersLimits() {
           <div className="bg-surface border border-border rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-text-main font-display">Add Web Domain Limit</h3>
-              <button onClick={() => setShowAddWebModal(false)} className="p-1 hover:bg-surface-hover rounded-xl text-text-muted">
+              <Button onClick={() => setShowAddWebModal(false)} className="p-1 hover:bg-surface-hover rounded-xl text-text-muted">
                 <X className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
             <div className="space-y-3">
               <div>
@@ -438,12 +439,12 @@ export function TimersLimits() {
               </div>
             </div>
             <div className="flex gap-2 justify-end pt-2">
-              <button onClick={() => setShowAddWebModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold border border-border text-text-muted hover:bg-surface-hover">
+              <Button onClick={() => setShowAddWebModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold border border-border text-text-muted hover:bg-surface-hover">
                 Cancel
-              </button>
-              <button onClick={handleAddWebLimit} disabled={!newWebDomain.trim()} className="px-4 py-2 rounded-xl text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white disabled:opacity-40">
+              </Button>
+              <Button onClick={handleAddWebLimit} disabled={!newWebDomain.trim()} className="px-4 py-2 rounded-xl text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white disabled:opacity-40">
                 Save Web Limit
-              </button>
+              </Button>
             </div>
           </div>
         </div>

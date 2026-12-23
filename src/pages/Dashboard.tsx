@@ -1,3 +1,5 @@
+import { Lens } from '../components/Lens'
+import { Button } from '../components/Button'
 import { Dial } from '../components/Dial'
 import { ActivityChart } from '../components/ActivityChart'
 import { lastMonth } from '../lib/period'
@@ -26,7 +28,7 @@ function Reflection({day}:{day:DailyUsage}) {
   return <div className="panel flex items-center gap-3">
     <input className="flex-1 min-w-0" aria-label="Daily reflection" placeholder="How did your screen time feel?" value={note}
       maxLength={2000} onChange={e=>{setNote(e.target.value); setStatus('Save')}}/>
-    <button className="chip" onClick={save} disabled={status==='Saving…'}>{status}</button>
+    <Button className="chip" onClick={save} disabled={status==='Saving…'}>{status}</Button>
   </div>
 }
 
@@ -50,18 +52,18 @@ export function Dashboard() {
     <header className="page-head">
       <h1>Activity</h1>
       <div className="day-picker">
-        <button title="Previous day" disabled={index===29} onClick={()=>select(index+1)}><ChevronLeft/></button>
-        <button title="Return to today" onClick={()=>select(0)}>{index?format(day.fullDate,'EEE, MMM d'):'Today, '+format(day.fullDate,'MMM d')}</button>
-        <button title="Next day" disabled={!index} onClick={()=>select(index-1)}><ChevronRight/></button>
+        <Button title="Previous day" disabled={index===29} onClick={()=>select(index+1)}><ChevronLeft/></Button>
+        <Button title="Return to today" onClick={()=>select(0)}>{index?format(day.fullDate,'EEE, MMM d'):'Today, '+format(day.fullDate,'MMM d')}</Button>
+        <Button title="Next day" disabled={!index} onClick={()=>select(index-1)}><ChevronRight/></Button>
       </div>
-      <button className="tool" title="Share this day" onClick={()=>setShare(true)}><Share2/></button>
-      <Link className="chip primary" to="/bedtime-focus"><Play/>Focus</Link>
+      <Button className="tool" title="Share this day" onClick={()=>setShare(true)}><Share2/></Button>
+      <Link className="chip primary" to="/bedtime-focus"><Lens strength={6}/><Play/>Focus</Link>
     </header>
     {error && <p role="alert">Activity unavailable. Retrying in a few seconds.</p>}
     <div className="instrument">
       <div className="gauge">
         <Dial value={total} limit={goal}/>
-        <Link className="goal-link" to="/timers" title="Change daily goal"><SlidersHorizontal/>Goal · {formatDuration(goal)}</Link>
+        <Link className="goal-link" to="/timers" title="Change daily goal"><Lens strength={6}/><SlidersHorizontal/>Goal · {formatDuration(goal)}</Link>
       </div>
       <div className="plot-side">
         <ActivityChart days={days} index={index} select={select}/>
@@ -76,19 +78,19 @@ export function Dashboard() {
       <section className="panel">
         <h2>Applications<Link to="/timers">Set limits <ArrowUpRight/></Link></h2>
         {!apps.length && <div className="quiet"><AppWindow/>Use an app for a few seconds to see its time here.</div>}
-        {apps.map(a=><button className="ranking" key={a.id} onClick={()=>setApp(a)}>
+        {apps.map(a=><Button className="ranking" key={a.id} onClick={()=>setApp(a)}>
           <AppIcon name={a.name} src={a.iconUrl} size="sm"/><span>{a.name}</span>
           <div className="meter"><i style={{width:100*a.timeSpentMs/total+'%'}}/></div>
           <b>{formatDuration(a.timeSpentMs)}</b>
-        </button>)}
+        </Button>)}
       </section>
       <section className="panel">
         <h2>Websites<Link to="/web-activity">Web activity <ArrowUpRight/></Link></h2>
         {!sites.length && <Link className="quiet" to="/architecture"><Globe/>Connect Chrome or Edge to see website time.<ArrowUpRight/></Link>}
-        {sites.slice(0,6).map(t=><button className="ranking" key={t.url+t.parent.id} onClick={()=>setApp(t.parent)}>
+        {sites.slice(0,6).map(t=><Button className="ranking" key={t.url+t.parent.id} onClick={()=>setApp(t.parent)}>
           <Globe/><span>{t.url}</span><div className="meter"><i style={{width:100*t.timeSpentMs/Math.max(1,web)+'%'}}/></div>
           <b>{formatDuration(t.timeSpentMs)}</b>
-        </button>)}
+        </Button>)}
       </section>
     </div>
     {insights && !index && <AtAGlance apps={apps} totalTimeMs={total}/>}

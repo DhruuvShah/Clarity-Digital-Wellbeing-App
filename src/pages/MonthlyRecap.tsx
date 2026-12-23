@@ -1,3 +1,4 @@
+import { Button } from '../components/Button'
 import { lastMonth } from '../lib/period'
 import { ActivityChart } from '../components/ActivityChart'
 import { useState, useRef, useCallback } from 'react';
@@ -36,7 +37,7 @@ import { PageTransition } from "../components/PageTransition";
 import { EmptyState } from "../components/EmptyState";
 
 function ShareButton({ onClick }: { onClick: () => void }) {
-  return <button className="tool" aria-label="Share review" onClick={onClick}><Upload/></button>
+  return <Button className="tool" aria-label="Share review" onClick={onClick}><Upload/></Button>
 }
 
 const CARDS = [
@@ -494,7 +495,7 @@ export function MonthlyRecap() {
           <div>
             <h1 className="text-3xl font-bold text-text-main tracking-tight font-display">Review</h1>
             <div className="flex items-center gap-6 mt-4 border-b border-border">
-              <button
+              <Button
                 className={cn(
                   'pb-2 text-sm font-bold tracking-wide uppercase transition-all duration-300 relative cursor-pointer',
                   activeTab === 'usage' ? 'text-primary' : 'text-text-muted hover:text-text-main',
@@ -503,8 +504,8 @@ export function MonthlyRecap() {
               >
                 Activity
                 {activeTab === 'usage' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full" />}
-              </button>
-              <button
+              </Button>
+              <Button
                 className={cn(
                   'pb-2 text-sm font-bold tracking-wide uppercase transition-all duration-300 relative cursor-pointer',
                   activeTab === 'profile' ? 'text-primary' : 'text-text-muted hover:text-text-main',
@@ -513,8 +514,8 @@ export function MonthlyRecap() {
               >
                 Patterns
                 {activeTab === 'profile' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full" />}
-              </button>
-              <button
+              </Button>
+              <Button
                 className={cn(
                   'pb-2 text-sm font-bold tracking-wide uppercase transition-all duration-300 relative cursor-pointer',
                   activeTab === 'trends' ? 'text-primary' : 'text-text-muted hover:text-text-main',
@@ -523,19 +524,19 @@ export function MonthlyRecap() {
               >
                 Trends
                 {activeTab === 'trends' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full" />}
-              </button>
+              </Button>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <Button
               onClick={handleOpenPdfPreview}
               disabled={isExporting}
               className="px-5 py-3 bg-primary hover:bg-primary/90 text-primary-text rounded-full shadow-xs transition-all duration-300 flex items-center justify-center gap-2 font-bold text-sm cursor-pointer"
             >
               {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <DownloadIcon className="w-4 h-4" />}
               <span className="whitespace-nowrap">{isExporting ? 'Preparing Preview...' : 'Export PDF'}</span>
-            </button>
+            </Button>
             <ShareButton onClick={() => setIsSharing(true)} />
           </div>
         </div>
@@ -706,12 +707,12 @@ export function MonthlyRecap() {
       {isSharing && (
         <div className="fixed inset-0 z-50 bg-bg/90 backdrop-blur-md flex items-center justify-center">
           <div className="w-full max-w-4xl px-8 flex items-center gap-8 relative">
-            <button
+            <Button
               onClick={prevSlide}
               className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all duration-300 text-white shrink-0 cursor-pointer"
             >
               <ChevronLeft className="w-6 h-6" />
-            </button>
+            </Button>
 
             <div className="flex-1 relative aspect-4/3 max-h-[70vh] flex items-center justify-center">
               <div ref={cardRef} className="w-full max-w-2xl mx-auto">
@@ -719,25 +720,25 @@ export function MonthlyRecap() {
               </div>
             </div>
 
-            <button
+            <Button
               onClick={nextSlide}
               className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-all duration-300 text-white shrink-0 cursor-pointer"
             >
               <ChevronRight className="w-6 h-6" />
-            </button>
+            </Button>
 
             <div className="absolute -bottom-20 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-[#1e1e20] rounded-full p-2 shadow-2xl border border-zinc-700">
-              <button onClick={handleCopyImage} className="flex items-center gap-2 px-6 py-3 hover:bg-zinc-800 rounded-full transition-all duration-300 text-white font-bold text-sm cursor-pointer">
+              <Button onClick={handleCopyImage} className="flex items-center gap-2 px-6 py-3 hover:bg-zinc-800 rounded-full transition-all duration-300 text-white font-bold text-sm cursor-pointer">
                 {copied ? <Check className="w-4 h-4 text-google-green" /> : <Copy className="w-4 h-4" />}
                 {copied ? 'Copied image!' : 'Copy image'}
-              </button>
+              </Button>
               <div className="w-px h-8 bg-zinc-700 mx-1" />
-              <button onClick={handleDownloadImage} className="p-3 hover:bg-zinc-800 rounded-full transition-all duration-300 text-white cursor-pointer" title="Download Slide PNG">
+              <Button onClick={handleDownloadImage} className="p-3 hover:bg-zinc-800 rounded-full transition-all duration-300 text-white cursor-pointer" title="Download Slide PNG">
                 <Download className="w-5 h-5" />
-              </button>
-              <button onClick={() => setIsSharing(false)} className="p-3 hover:bg-zinc-800 rounded-full transition-all duration-300 text-white ml-2 bg-zinc-900 cursor-pointer" title="Close">
+              </Button>
+              <Button onClick={() => setIsSharing(false)} className="p-3 hover:bg-zinc-800 rounded-full transition-all duration-300 text-white ml-2 bg-zinc-900 cursor-pointer" title="Close">
                 <X className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
 
             <div className="absolute -bottom-27.5 left-1/2 -translate-x-1/2 flex items-center gap-2">
@@ -763,12 +764,12 @@ export function MonthlyRecap() {
                   <p className="text-xs text-text-muted font-medium">A4 Landscape • 1-Page Printable Layout</p>
                 </div>
               </div>
-              <button 
+              <Button
                 onClick={() => setShowPdfModal(false)}
                 className="p-2 rounded-xl hover:bg-surface-hover text-text-muted hover:text-text-main transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
 
             {/* Live Preview Container */}
@@ -787,19 +788,19 @@ export function MonthlyRecap() {
 
             {/* Modal Footer Controls */}
             <div className="p-4 border-t border-border flex justify-end gap-3 bg-surface">
-              <button 
+              <Button
                 onClick={() => setShowPdfModal(false)}
                 className="px-5 py-2.5 rounded-xl border border-border text-xs font-bold text-text-main hover:bg-surface-hover transition-colors cursor-pointer"
               >
                 Cancel
-              </button>
-              <button 
+              </Button>
+              <Button
                 onClick={handleDownloadPdf}
                 className="px-6 py-2.5 rounded-xl bg-google-blue hover:bg-[#fb5d27] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 Download PDF (.pdf)
-              </button>
+              </Button>
             </div>
           </div>
         </div>

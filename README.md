@@ -6,7 +6,7 @@ Takt combines sampled Windows foreground time, active website time, connection a
 
 Run [Takt-Setup.exe](release/Takt-Setup.exe) on Windows x64. This per-user NSIS installer creates Start menu and desktop shortcuts. A local build may be unsigned. For public distribution, use a trusted Windows signing certificate and verify the publisher. Windows reputation and organization policies still apply.
 
-Create a local profile and leave Takt running or minimized. Closing the app stops desktop collection. Install the [companion extension](browser-extension/README.md) from [Takt-Extension.zip](release/Takt-Extension.zip). This ZIP is separate from the Windows installer.
+Create a local profile and leave Takt running or minimized. Closing the app stops desktop collection. For managed updates, use Help → Open extension folder and follow the [one-time extension setup](browser-extension/README.md). Browser only mode offers separate session totals without signing in or running Takt.
 
 ## Data and migration
 
@@ -24,6 +24,6 @@ Use Node 22.13 or newer on Windows x64 with npm. Run npm ci, then npm run build:
 
 ## Updates
 
-Updates use the public GitHub releases at https://github.com/DhruuvShah/Clarity-Digital-Wellbeing-App/releases. Dayarc 1.2.1 uses the same GitHub feed. The existing Windows installation identity, application data directory and local API service name are preserved for compatibility. Keep the existing app ID. Increase the version for each release. On a trusted Windows build host, configure electron-builder signing credentials (CSC_LINK and CSC_KEY_PASSWORD) and GitHub release access (GH_TOKEN) through the environment. npm run release requires signing and publishes through electron-builder. Check the release status and publish the draft when ready. Verify that latest.yml, the matching EXE and its blockmap are available from the public release. Distribute the extension ZIP separately.
+Updates use the public GitHub releases at https://github.com/DhruuvShah/Clarity-Digital-Wellbeing-App/releases. Dayarc 1.2.1 uses the same GitHub feed. The existing Windows installation identity, application data directory and local API service name are preserved for compatibility. Keep the existing app ID. Increase the version for each release. On a trusted Windows build host, configure electron-builder signing credentials (CSC_LINK and CSC_KEY_PASSWORD) and GitHub release access (GH_TOKEN) through the environment. npm run release requires signing and publishes through electron-builder. Check the release status and publish the draft when ready. Verify that latest.yml, the matching EXE and its blockmap are available from the public release. Publish the matching extension ZIP for independent installations. The Windows installer also bundles the extension.
 
-The installed app checks after sign-in and every four hours. You can check manually in the sidebar. An available update downloads automatically. Select Restart to Update after it finishes. Test on a separate Windows profile with an older installed version before a rollout. An unpacked extension needs a manual reload after replacing its files.
+The installed app checks after sign-in and every four hours. You can check manually in the top bar. An available update downloads automatically. Select Restart to Update after it finishes. Test on a separate Windows profile with an older installed version before a rollout. Bump the extension manifest together with the app version. The bundled extension watches its local version and reloads after updates.

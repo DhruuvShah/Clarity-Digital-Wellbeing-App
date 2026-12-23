@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { useEffect, useState } from 'react'
 import { getToken } from '../lib/api'
 
@@ -30,10 +31,10 @@ export function Typography() {
   return <section className="panel type-setting">
     <div><h2>Typography</h2><p>Geist is included. Use your local SF Pro and SF Mono files only if licensed for Windows.</p>
     {error && <p role="alert">Couldn’t load the six local faces. Check the Apple Fonts directory.</p>}</div>
-    <button className="chip" onClick={async()=>{
+    <Button className="chip" onClick={async()=>{
       localStorage.setItem('takt-type',enabled?'geist':'sf')
       try { await applyFonts(); set(!enabled); fail(false) }
       catch { localStorage.removeItem('takt-type'); fail(true) }
-    }}>{enabled?'Use Geist':'Use local SF'}</button>
+    }}>{enabled?'Use Geist':'Use local SF'}</Button>
   </section>
 }

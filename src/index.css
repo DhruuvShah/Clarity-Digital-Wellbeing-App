@@ -37,14 +37,14 @@
   --bg:#f6f5f2;--surface:#fff;--surface-hover:#edebe7;--border:#e3e1de;--border-strong:#d1cdc8;
   --text-main:#1d1d20;--text-muted:#66666d;--primary:#c1430c;--primary-text:white;--fire:#ff6328;
   --secondary:#ffe7db;--secondary-text:#963406;--accent-red:#c3382d;--success:#147559;--accent-orange:#ab5a03;
-  --ticks:#dad8d4;--selection:linear-gradient(#444448,#242426);--selected:#fff;--panel-light:#ffffff;
+  --ticks:#dad8d4;--selection:#343439;--selected:#fff;--panel-light:#ffffff;
 }
 .dark {
   color-scheme:dark;
   --bg:#121214;--surface:#1c1c1f;--surface-hover:#27272b;--border:#303034;--border-strong:#47474c;
   --text-main:#f6f4f0;--text-muted:#a4a4ac;--primary:#ff814b;--primary-text:#1c0b02;--fire:#ff6328;
   --secondary:#452415;--secondary-text:#ffa273;--accent-red:#ff807a;--success:#75d2aa;--accent-orange:#ffbf6b;
-  --ticks:#45454a;--selection:linear-gradient(160deg,#49494c,#343438 72%,#48484b);--selected:#fff;--panel-light:#242427;
+  --ticks:#45454a;--selection:#434349;--selected:#fff;--panel-light:#242427;
 }
 .local-type {
   --font-sans:'Local Text','Geist Variable',sans-serif;
@@ -76,7 +76,7 @@ button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(
 .tools {gap:3px}
 .tool {height:36px;width:36px;border-radius:50%;color:var(--text-muted)}
 .profile-link {background:var(--surface-hover);border:1px solid var(--border);margin-left:6px}
-.tool.update:has(span) {width:auto;padding:0 12px;border-radius:24px}
+.tool.update:has(> span:not(.lens)) {width:auto;padding:0 12px;border-radius:24px}
 .chip,.day-picker,.page-head>.tool {border-radius:24px;background:var(--surface);border:1px solid var(--border);height:38px}
 .day-picker {padding:0 3px}
 .day-picker button {height:30px;min-width:30px;border-radius:17px}
@@ -90,7 +90,7 @@ button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(
 .overview>h1 {margin-bottom:22px}
 .dashboard,.web-page {display:flex;flex-direction:column;gap:20px}
 .panel,.instrument {background:var(--surface);border:1px solid var(--border);border-radius:24px;box-shadow:0 4px 14px #00000004;min-width:0}
-.instrument {display:grid;grid-template-columns:39% minmax(0,1fr);align-items:center;overflow:hidden;position:relative;background:radial-gradient(ellipse at 15% 0%,var(--panel-light),transparent 68%),var(--surface)}
+.instrument {display:grid;grid-template-columns:39% minmax(0,1fr);align-items:center;overflow:hidden;position:relative;background:var(--surface)}
 .gauge {display:grid;place-items:center;position:relative;padding:12px 0 18px}
 .dial {position:relative;width:min(100%,clamp(340px,29vw,410px));aspect-ratio:380/350;align-self:center;container-type:inline-size}
 .dial svg {width:100%;overflow:visible}
@@ -114,13 +114,13 @@ button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(
 .segmented .lens {z-index:-1}
 .bars {height:clamp(135px,12vw,185px);margin:25px 0 40px 34px;position:relative;display:flex;isolation:isolate}
 .gridline {position:absolute;width:100%;height:0;border-bottom:1px dashed var(--border);z-index:-1}
-.gridline span,.bars button span {position:absolute;font:450 10px var(--font-mono);color:var(--text-muted)}
+.gridline span,.bars button > span {position:absolute;font:450 10px var(--font-mono);color:var(--text-muted)}
 .gridline span {top:0;right:calc(100% + 9px);transform:translateY(-50%)}
 .bars button {position:relative;flex:1;display:flex;align-items:end;justify-content:center;border-radius:6px}
 .bars button i {display:block;border-radius:5px 5px 1px 1px;background:var(--text-muted);width:67%;max-width:50px;transition:height .55s cubic-bezier(.2,.7,.25,1);transform-origin:bottom;animation:extend .45s ease}
-.bars button.selected i,.bars button:hover i,.bars button:focus-visible i {background:linear-gradient(#ff985e,var(--fire))}
+.bars button.selected i,.bars button:hover i,.bars button:focus-visible i {background:var(--fire)}
 .bars button:hover {background:#ff743714}
-.bars button span {top:calc(100% + 8px)}
+.bars button > span {top:calc(100% + 8px)}
 .bars .selected span {color:var(--primary)}
 .chart-empty {position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);background:var(--surface);color:var(--text-muted);padding:0 12px;white-space:nowrap;pointer-events:none;font-size:12px}
 .quick-stats {display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--border);padding-top:17px}
@@ -134,7 +134,7 @@ button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(
 .quiet svg,.ranking svg {width:18px;flex:none}
 .ranking {width:100%;min-height:50px;display:flex;align-items:center;gap:14px;padding:7px 5px;border-top:1px solid var(--border);font-size:13px}
 .ranking:hover {background:var(--surface-hover)}
-.ranking span {width:32%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
+.ranking > span:not(.lens) {width:32%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
 .ranking b {min-width:65px;text-align:right;font-weight:530}
 .meter {height:6px;border-radius:12px;overflow:hidden;background:var(--surface-hover);flex:1}
 .meter i {display:block;background:var(--fire);height:100%;border-radius:12px;transition:width .5s}
@@ -196,7 +196,7 @@ button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(
  .tools {gap:0}
  .quick-stats span {font-size:11px}
  .overview {padding-inline:24px}
- .tool.update:has(span) {position:fixed;bottom:20px;right:24px;z-index:30;background:var(--fire);color:#111}
+ .tool.update:has(> span:not(.lens)) {position:fixed;bottom:20px;right:24px;z-index:30;background:var(--fire);color:#111}
  .web-chart {padding:24px}
 }
 @media(max-width:980px){
@@ -205,7 +205,7 @@ button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(
  .wordmark {font-size:23px;gap:6px}
  .wordmark img {width:28px;height:28px}
  .tools .tool {width:31px}
- .tool.update:has(span){width:auto}
+ .tool.update:has(> span:not(.lens)){width:auto}
  .plot-side {padding:0 20px}
  .plot-head h2 {font-size:17px}
  .quick-stats svg {display:none}
@@ -232,3 +232,25 @@ button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(
 .share-days div {background:#ff702e;color:#181818;text-align:center;padding:9px 0;border-radius:7px}
 .workspace .goal-handle .lens {--lens-fill:linear-gradient(90deg,var(--primary) 50%,var(--border-strong) 50%) center / 100% 10px no-repeat,linear-gradient(160deg,#ffe1c1,#ff672f)}
 .entry input:focus-visible {outline:none}
+
+:where(button,a.chip,a.tool,a.goal-link) {position:relative;isolation:isolate;border-radius:12px}
+a > .lens,button > .lens,.bars i > .lens {
+  z-index:-1;opacity:.38;transition:opacity .2s;
+  backdrop-filter:blur(9px) saturate(1.15);
+}
+button:hover > .lens,button:focus-visible > .lens {opacity:.68}
+button:active > .lens {opacity:.24}
+:root a > .lens,:root button > .lens,:root .bars i > .lens {
+  --lens-fill:color-mix(in srgb,var(--text-main) 6%,transparent);
+  box-shadow:inset 0 0 0 1px var(--border-strong),inset 0 1px 2px #ffffff50;
+}
+:root .segmented button[aria-pressed=true] {background:var(--selection)}
+.bars button i {position:relative;isolation:isolate;overflow:hidden}
+.bars i > .lens {opacity:.23}
+.identity-panel .profile-avatar {background:var(--surface-hover)}
+.overview .identity-panel h1 {font-size:clamp(24px,2.2vw,34px);letter-spacing:-.035em;overflow-wrap:anywhere}
+.identity-panel > .grid > div {background:var(--surface);border-color:var(--border)}
+.identity-panel > .grid > div > div:first-child {color:var(--text-main);font-weight:560}
+.identity-panel > .grid svg {color:var(--primary);fill:currentColor}
+@media(max-width:1050px){.identity-panel > div:first-child {flex-wrap:wrap}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){button .lens{display:none}}

@@ -1,3 +1,4 @@
+import { Button } from './Button'
 import { useState, useEffect, useMemo } from "react";
 import { AppUsage, DailyUsage } from "../lib/types";
 import { formatDuration } from "../lib/data";
@@ -73,12 +74,12 @@ export function AppDetailModal({ app, history, initialDate, onClose }: AppDetail
               </p>
             </div>
           </div>
-          <button
+          <Button
             aria-label="Close details" onClick={onClose}
             className="p-2 text-text-muted hover:text-text-main transition-all duration-300 rounded-3xl hover:bg-surface-hover cursor-pointer"
           >
             <X className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
 
         <div className="overflow-y-auto scrollbar-thin flex-1 bg-bg/50">
