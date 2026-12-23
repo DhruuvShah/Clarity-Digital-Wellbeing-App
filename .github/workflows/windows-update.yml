@@ -13,8 +13,28 @@ permissions:
   contents: read
 
 jobs:
+  # GitHub hides draft releases from read-only tokens. Keep draft access
+  # separate from the runner that will install and execute the binaries.
+  stage:
+    if: inputs.draft && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r .version)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir feed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate
+          path: feed/
+          retention-days: 1
   upgrade:
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    needs: stage
+    if: always() && !cancelled() && ((inputs.draft && needs.stage.result == 'success') || (!inputs.draft && !github.event.release.prerelease))
     runs-on: windows-latest
     timeout-minutes: 18
     steps:
@@ -34,16 +54,15 @@ jobs:
           $installer = Start-Process -FilePath $exe -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
           if ($installer.ExitCode) { throw "NSIS returned $($installer.ExitCode)" }
           npm install --prefix "$env:RUNNER_TEMP\driver" --no-audit --no-fund --ignore-scripts playwright-core@1.62.1 '@electron/asar@3.4.1'
-      - name: Stage draft on an isolated loopback feed
+      - uses: actions/download-artifact@v4
         if: inputs.draft
-        env:
-          GH_TOKEN: ${{ github.token }}
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/feed
+      - name: Set up isolated loopback feed
+        if: inputs.draft
         shell: pwsh
         run: |
-          $tag = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $feed = "$env:RUNNER_TEMP\feed"
-          gh release download $tag --dir $feed
-          if ($LASTEXITCODE) { throw 'Draft download failed' }
           Set-Content "$env:LOCALAPPDATA\Programs\dayarc\resources\app-update.yml" "provider: generic`nurl: http://127.0.0.1:8123/`nupdaterCacheDirName: dayarc-updater"
       - name: Verify download, restart and data retention
         env:
