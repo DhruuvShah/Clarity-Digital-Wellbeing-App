@@ -21,6 +21,10 @@ async function upgrade() {
   const directory = path.join(process.env.LOCALAPPDATA, 'Programs', 'dayarc')
   const executablePath = path.join(directory, 'Dayarc.exe')
   const app = await _electron.launch({ executablePath, timeout: 45000 })
+  app.process().stderr.on('data', text => {
+    const line = String(text).split('\n')[0]
+    if (/updater|download|error/i.test(line)) console.log(line.slice(0,250))
+  })
   const previousPid = app.process().pid
   const page = await app.firstWindow()
   page.on('pageerror', error => console.error(error.message))
@@ -35,7 +39,10 @@ async function upgrade() {
   await page.getByText('Launch Dayarc', {exact:true}).click()
   console.log('Waiting for automatic download of', expected)
   const ready = page.getByRole('button', {name:'Restart to Update'})
-  await ready.waitFor({timeout:180000})
+  await ready.waitFor({timeout:180000}).catch(async error => {
+    console.log('Update control', await page.locator('.rail button').allTextContents())
+    throw error
+  })
   console.log('Update downloaded. Requesting restart.')
   const closed = app.waitForEvent('close', {timeout:60000})
   await ready.click({noWaitAfter:true}).catch(err => {
