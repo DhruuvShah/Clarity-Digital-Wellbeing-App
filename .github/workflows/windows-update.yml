@@ -26,7 +26,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=v$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -r .version)
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir feed
+          gh api "repos/$GITHUB_REPOSITORY/releases" | jq -e --arg tag "$tag" '.[] | select(.draft and .tag_name == $tag) | .assets' > assets.json
+          mkdir feed
+          for file in Takt-Setup.exe Takt-Setup.exe.blockmap latest.yml Takt-Extension.zip; do
+            id=$(jq -er --arg file "$file" '.[] | select(.name == $file) | .id' assets.json)
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "feed/$file"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: candidate
