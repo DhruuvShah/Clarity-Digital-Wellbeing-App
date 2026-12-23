@@ -25,6 +25,7 @@ export interface DailyUsage {
   date: string;
   fullDate: Date;
   totalTimeMs: number;
+  hours?: number[];
   apps: AppUsage[];
   feelingLog?: string;
 }

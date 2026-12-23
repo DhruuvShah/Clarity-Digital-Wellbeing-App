@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { getHistoricalData } from '../lib/db'
 import { format } from 'date-fns'
-import { Horizon } from '../components/Horizon'
+import { Dial } from '../components/Dial'
+import { Moon, Play, Square } from 'lucide-react'
 
 function notify(body: string) {
-  if (window.clarityUpdater && Notification.permission === 'granted') new Notification('Dayarc',{body,silent:true})
+  if (window.clarityUpdater && Notification.permission === 'granted') new Notification('Takt',{body,silent:true})
 }
 
 export function Reminders() {
@@ -56,7 +57,7 @@ export function BedtimeFocus() {
   const id = useAuth().user!.id
   const reduced = useReducedMotion()
   const options = [15,25,45,60]
-  const [duration,choose] = useState(25)
+  const [duration,choose] = useState(Number(localStorage.getItem(id+'-minutes')) || 25)
   const [until,setUntil] = useState(Number(localStorage.getItem(id+'-focus')))
   const [now,setNow] = useState(Date.now())
   const [bed,setBed] = useState(localStorage.getItem(id+'-bedtime') || '')
@@ -68,10 +69,10 @@ export function BedtimeFocus() {
   const seconds = active ? Math.ceil((until-now)/1000) : duration*60
   return <div className="overview space-y-5">
     <h1>Focus & rest</h1>
-    <section className="hero"><Horizon/>
-      <p>{active?'Focus remaining':'Focus session'}</p>
-      <strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</strong>
-      <div className="flex gap-2 mt-4 text-text-main">
+    <div className="focus-layout">
+    <section className="panel focus-panel">
+      <Dial timer={Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')} value={active?seconds:0} limit={duration*60} active={active}/>
+      <div className="session-controls">
         {!active && <div className="durations" role="group" aria-label="Focus duration">
           <motion.span className="duration-selector" initial={false}
             animate={{x:(options.indexOf(duration)*100)+'%'}}
@@ -80,21 +81,23 @@ export function BedtimeFocus() {
           </motion.span>
           {options.map(m=><button key={m} aria-pressed={m===duration} onClick={()=>choose(m)}>{m} min</button>)}
         </div>}
-        <button className="chip" onClick={()=>{
+        <button className="chip primary" onClick={()=>{
+          localStorage.setItem(id+"-minutes",String(duration))
           const end = active?0:Date.now()+duration*60000
           setNow(Date.now()); setUntil(end); localStorage.setItem(id+'-focus',String(end))
-        }}>{active?'End session':'Start focus'}</button>
+        }}>{active?<Square/>:<Play/>}{active?'End session':'Start focus'}</button>
       </div>
     </section>
-    <section className="panel">
-      <h2>Bedtime reminder</h2>
+    <section className="panel bedtime">
+      <Moon size={36}/><h2>Bedtime reminder</h2>
       <div className="flex gap-4 items-center">
         <input type="time" className="chip" value={bed} aria-label="Bedtime" onChange={e=>{
           setBed(e.target.value); localStorage.setItem(id+'-bedtime',e.target.value)
         }}/>
         {bed && <button onClick={()=>{setBed('');localStorage.removeItem(id+'-bedtime')}}>Turn off</button>}
       </div>
-      <p className="text-text-muted mt-4">Keep Dayarc open or minimized for reminders. Your Windows sound and app settings stay unchanged.</p>
+      <p className="text-text-muted mt-4">Keep Takt open or minimized for reminders. Your Windows sound and app settings stay unchanged.</p>
     </section>
+    </div>
   </div>
 }

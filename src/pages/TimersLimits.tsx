@@ -149,19 +149,11 @@ export function TimersLimits() {
   const todayTabs = todayApps.flatMap((a) => a.tabs || []);
 
   return (
-    <PageTransition className="p-6 md:p-8 space-y-6 max-w-4xl mx-auto">
-      <header>
-        <h2 className="text-2xl font-bold text-text-main tracking-tight font-display">
-          Timers & Limits
-        </h2>
-        <p className="text-text-muted mt-1 text-xs font-medium">
-          Set daily screen time allowances for desktop applications and web domains.
-        </p>
-      </header>
-
+    <PageTransition className="overview limits space-y-5">
+      <header className="page-head"><h1>Daily limits</h1></header>
       <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs transition-all duration-200">
         <h3 className="text-xs font-bold uppercase tracking-wider text-text-main font-display mb-3">
-          Daily Overall Screen Time Goal
+          Screen time goal
         </h3>
         <div className="flex items-center gap-3">
           <input 
@@ -214,14 +206,14 @@ export function TimersLimits() {
           {activeTab === 'app' ? (
             <button
               onClick={() => setShowAddAppModal(true)}
-              className="flex items-center gap-1.5 text-xs font-bold bg-google-blue hover:bg-[#1a73e8] text-white px-3.5 py-1.5 rounded-xl transition-colors shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white px-3.5 py-1.5 rounded-xl transition-colors shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add App Limit
             </button>
           ) : (
             <button
               onClick={() => setShowAddWebModal(true)}
-              className="flex items-center gap-1.5 text-xs font-bold bg-google-blue hover:bg-[#1a73e8] text-white px-3.5 py-1.5 rounded-xl transition-colors shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white px-3.5 py-1.5 rounded-xl transition-colors shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add Web Domain Limit
             </button>
@@ -369,7 +361,7 @@ export function TimersLimits() {
         )}
       </div>
 
-      <p className="text-sm text-text-muted">Dayarc shows a reminder when you reach a limit. Apps and sites stay available.</p>
+      <p className="text-sm text-text-muted">Takt shows a reminder when you reach a limit. Apps and sites stay available.</p>
 
       {/* Modal: Add Desktop App Limit */}
       {showAddAppModal && (
@@ -403,7 +395,7 @@ export function TimersLimits() {
               <button onClick={() => setShowAddAppModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold border border-border text-text-muted hover:bg-surface-hover">
                 Cancel
               </button>
-              <button onClick={handleAddAppLimit} disabled={!newLimitApp} className="px-4 py-2 rounded-xl text-xs font-bold bg-google-blue hover:bg-[#1a73e8] text-white disabled:opacity-40">
+              <button onClick={handleAddAppLimit} disabled={!newLimitApp} className="px-4 py-2 rounded-xl text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white disabled:opacity-40">
                 Save Limit
               </button>
             </div>
@@ -449,7 +441,7 @@ export function TimersLimits() {
               <button onClick={() => setShowAddWebModal(false)} className="px-4 py-2 rounded-xl text-xs font-bold border border-border text-text-muted hover:bg-surface-hover">
                 Cancel
               </button>
-              <button onClick={handleAddWebLimit} disabled={!newWebDomain.trim()} className="px-4 py-2 rounded-xl text-xs font-bold bg-google-blue hover:bg-[#1a73e8] text-white disabled:opacity-40">
+              <button onClick={handleAddWebLimit} disabled={!newWebDomain.trim()} className="px-4 py-2 rounded-xl text-xs font-bold bg-google-blue hover:bg-[#fb5d27] text-white disabled:opacity-40">
                 Save Web Limit
               </button>
             </div>

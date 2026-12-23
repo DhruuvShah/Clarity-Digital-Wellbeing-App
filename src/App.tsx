@@ -1,5 +1,5 @@
 import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { Sidebar } from './components/Sidebar';
+import { Topbar } from './components/Topbar';
 import { Dashboard } from './pages/Dashboard';
 import { WebActivity } from './pages/WebActivity';
 import { TimersLimits } from './pages/TimersLimits';
@@ -12,17 +12,20 @@ import { Register } from './pages/Register';
 import { Onboarding } from './pages/Onboarding';
 import { useAuth } from './contexts/AuthContext';
 
-import { useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { useTypography } from './components/Typography';
 
 function AppShell() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const main = useRef<HTMLElement>(null)
+  useTypography()
   const location = useLocation();
+  useEffect(()=>{main.current?.scrollTo(0,0)},[location.pathname])
 
   return (
-    <div className="workspace flex h-screen bg-bg text-text-main font-sans overflow-hidden transition-colors">
+    <div className="workspace flex flex-col h-screen bg-bg text-text-main font-sans overflow-hidden transition-colors">
       <Reminders/>
-      <Sidebar isOpen={isSidebarOpen} toggleSidebar={() => setIsSidebarOpen((open) => !open)} />
-      <main className="flex-1 min-w-0 overflow-y-auto scrollbar-thin">
+      <Topbar/>
+      <main ref={main} className="flex-1 min-w-0 overflow-y-auto scrollbar-thin">
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/profile" element={<Profile />} />

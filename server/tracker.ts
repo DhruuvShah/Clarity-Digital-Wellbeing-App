@@ -6,7 +6,7 @@ import { getIconDataUri } from "./iconExtractor.js";
 const POLL_INTERVAL_MS = 5000;
 // Don't let the app track itself as "active" the whole time its own window
 // has focus — that would just be noise.
-const OWN_PROCESS_NAMES = new Set(["Dayarc", "Clarity", "LockApp", "LogonUI", "electron"]);
+const OWN_PROCESS_NAMES = new Set(["Takt", "Dayarc", "Clarity", "LockApp", "LogonUI", "electron"]);
 
 // Queries the Win32 foreground window's owning process via a small inline
 // PowerShell script. Deliberately avoids native Node addons (e.g. the
@@ -79,7 +79,8 @@ async function tick() {
   const isNewFocus = processName !== lastProcessName;
   lastProcessName = processName;
 
-  const key = dateKey();
+  const sampled = new Date();
+  const key = dateKey(sampled);
   const iconUrl = await getIconDataUri(active?.exePath);
   if (getActiveUserId() !== userId) return;
   await changeDay(userId, key, day => {
@@ -88,6 +89,8 @@ async function tick() {
     if (isNewFocus || !app.timeSpentMs) app.openCount++;
     app.timeSpentMs += POLL_INTERVAL_MS;
     day.totalTimeMs += POLL_INTERVAL_MS;
+    day.hours ??= Array(24).fill(0);
+    day.hours![sampled.getHours()] += POLL_INTERVAL_MS;
   });
 }
 

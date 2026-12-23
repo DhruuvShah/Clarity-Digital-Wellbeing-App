@@ -3,6 +3,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Test unpublished assets through a loopback feed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,23 +24,31 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-          cache: npm
-      - name: Build and install an older test client
+      - name: Install published Dayarc 1.2.1
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          npm ci --no-audit --no-fund
-          if ($LASTEXITCODE) { throw 'npm ci failed' }
-          npm version 1.2.0 --no-git-tag-version --allow-same-version
-          if ($LASTEXITCODE) { throw 'Cannot set baseline version' }
-          npm run build:exe
-          if ($LASTEXITCODE) { throw 'Baseline package failed' }
-          $installer = Start-Process -FilePath "$PWD\release\Dayarc-Setup.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          $exe = "$env:RUNNER_TEMP\Dayarc-Setup.exe"
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.1/Dayarc-Setup.exe" -OutFile $exe
+          if ((Get-FileHash $exe).Hash -ne '8570cbc2869fe79fdfae70765c1e4f9d68d51968a554a297d033765049e62d61') { throw 'Unexpected Dayarc installer' }
+          $installer = Start-Process -FilePath $exe -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
           if ($installer.ExitCode) { throw "NSIS returned $($installer.ExitCode)" }
-          npm install --prefix "$env:RUNNER_TEMP\driver" --no-audit --no-fund playwright-core@1.62.1
-      - name: Download from GitHub and restart the installed app
+          npm install --prefix "$env:RUNNER_TEMP\driver" --no-audit --no-fund --ignore-scripts playwright-core@1.62.1 '@electron/asar@3.4.1'
+      - name: Stage draft on an isolated loopback feed
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $feed = "$env:RUNNER_TEMP\feed"
+          gh release download $tag --dir $feed
+          if ($LASTEXITCODE) { throw 'Draft download failed' }
+          Set-Content "$env:LOCALAPPDATA\Programs\dayarc\resources\app-update.yml" "provider: generic`nurl: http://127.0.0.1:8123/`nupdaterCacheDirName: dayarc-updater"
+      - name: Verify download, restart and data retention
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          DRAFT_FEED: ${{ inputs.draft }}
         shell: pwsh
         run: |
           $env:NODE_PATH = "$env:RUNNER_TEMP\driver\node_modules"

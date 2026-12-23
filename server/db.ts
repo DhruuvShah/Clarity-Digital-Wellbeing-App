@@ -84,6 +84,7 @@ const dailyUsageSchema = new Schema({
   fullDate: { type: Date, required: true },
   totalTimeMs: { type: Number, default: 0 },
   apps: [appUsageSchema],
+  hours: { type: [Number], default: undefined },
   feelingLog: String,
   reports: [String],
 });

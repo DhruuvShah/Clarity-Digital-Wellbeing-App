@@ -2,6 +2,10 @@ const { dialog, app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const { fork } = require('child_process');
 
+// Preserve existing sessions and SQLite history across the product rename.
+if (app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', path.join(app.getPath('appData'), 'Dayarc'));
+}
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.setAppUserModelId('com.clarity.wellbeing');
 app.on('second-instance', () => {
@@ -104,15 +108,15 @@ function createWindow(port) {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'Dayarc',
+    title: 'Takt',
     icon: path.join(__dirname, '../dist/icon.png'),
     autoHideMenuBar: true,
     // Hides the native icon+title strip while keeping the OS-drawn
     // minimize/maximize/close buttons, so the app's own UI can extend to
     // the top of the window instead of sitting under a separate bar.
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#ffffff', symbolColor: '#0f172a', height: 48 },
-    backgroundColor: '#f8fafc',
+    titleBarOverlay: { color: '#121214', symbolColor: '#f5f5f5', height: 44 },
+    backgroundColor: '#121214',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
@@ -149,7 +153,7 @@ app.whenReady().then(() => {
     const failed = () => {
       if (!serverProcess) return;
       serverProcess = null;
-      dialog.showErrorBox('Dayarc', 'The local activity service stopped. Restart Dayarc to reconnect.');
+      dialog.showErrorBox('Takt', 'The local activity service stopped. Restart Takt to reconnect.');
       app.quit();
     };
     serverProcess.once('error', failed);

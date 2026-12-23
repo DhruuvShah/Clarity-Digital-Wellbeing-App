@@ -1,3 +1,5 @@
+import { LogOut } from 'lucide-react'
+import { Typography } from '../components/Typography'
 import { useState } from 'react';
 import { PageTransition } from '../components/PageTransition';
 import { motion, AnimatePresence } from 'motion/react';
@@ -95,7 +97,7 @@ export function Profile() {
   };
 
   const isFreshInstall = history.length === 0 || history.every((h) => h.apps.length === 0);
-  const displayName = user?.name || 'Dayarc User';
+  const displayName = user?.name || 'Takt User';
   const displayProfession = user?.profession || 'Not specified';
   const avatarInitials = displayName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'CU';
   const todayData = data.at(-1);
@@ -132,7 +134,7 @@ export function Profile() {
     let progress = '';
 
     if (isFreshInstall) {
-      return { ...ach, unlocked: false, progress: 'Locked (No Telemetry)' };
+      return { ...ach, unlocked: false, progress: 'No activity yet' };
     }
 
     switch (ach.id) {
@@ -177,7 +179,8 @@ export function Profile() {
     }));
 
   return (
-    <PageTransition className="p-6 md:p-8 max-w-6xl mx-auto space-y-6">
+    <PageTransition className="overview profile space-y-5">
+      <h1>Profile</h1>
       {showShareModal && (
         <ShareProfileModal
           onClose={() => setShowShareModal(false)}
@@ -232,24 +235,22 @@ export function Profile() {
         </motion.div>
       )}
 
-      {/* Profile Hero Card */}
+
       <motion.div
         initial={{ opacity: 0, scale: 0.98 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1] as const }}
         className="bg-surface border border-border rounded-3xl p-6 md:p-8 shadow-xs relative overflow-hidden"
       >
-        {/* Background glow accents */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-google-blue/10 rounded-full blur-3xl transform translate-x-1/3 -translate-y-1/3 pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-google-green/10 rounded-full blur-3xl transform -translate-x-1/3 translate-y-1/3 pointer-events-none" />
+
 
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           {/* Avatar & Identity */}
           <div className="flex items-center gap-5">
             <div className="relative">
-              <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-linear-to-br from-[#1a73e8] via-[#a8c7fa] to-[#c58af9] p-0.5 shadow-lg flex items-center justify-center">
+              <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-linear-to-br from-[#fb5d27] via-[#feb773] to-[#fb6628] p-0.5 shadow-lg flex items-center justify-center">
                 <div className="w-full h-full bg-surface rounded-[14px] flex items-center justify-center overflow-hidden backdrop-blur-md">
-                  <span className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-linear-to-br from-[#1a73e8] to-[#c58af9] font-display">{avatarInitials}</span>
+                  <span className="text-3xl md:text-4xl font-black text-transparent bg-clip-text bg-linear-to-br from-[#fb5d27] to-[#fb6628] font-display">{avatarInitials}</span>
                 </div>
               </div>
             </div>
@@ -294,10 +295,10 @@ export function Profile() {
                 }
               }}
               className="flex items-center gap-2 bg-google-red/10 text-google-red hover:bg-google-red/20 border border-google-red/20 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-              title="Log out of your Dayarc account"
+              title="Log out of your Takt account"
             >
-              <Trash2 className="w-4 h-4 text-google-red" />
-              Log Out
+              <LogOut className="w-4 h-4" />
+              Sign out
             </button>
           </div>
         </div>
@@ -334,7 +335,7 @@ export function Profile() {
             selectedTab === 'stats' ? 'text-google-blue' : 'text-text-muted hover:text-text-main'
           )}
         >
-          Productivity Wrapped
+          Summary
           {selectedTab === 'stats' && <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-google-blue rounded-full" />}
         </button>
 
@@ -582,6 +583,7 @@ export function Profile() {
           </motion.div>
         )}
       </AnimatePresence>
+      <Typography/>
     </PageTransition>
   );
 }

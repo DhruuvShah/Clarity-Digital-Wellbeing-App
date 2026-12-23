@@ -13,6 +13,7 @@ usageRouter.get("/history", requireAuth, async (req: AuthedRequest, res: Respons
       date: d.date,
       fullDate: d.fullDate,
       totalTimeMs: d.totalTimeMs,
+      hours: d.hours,
       apps: d.apps || [],
       feelingLog: d.feelingLog,
     }));

@@ -1,18 +1,22 @@
-# Dayarc for Windows
+# Takt for Windows
 
-Dayarc combines sampled Windows foreground time, active website time, connection activity and personal screen-time reminders.
+Takt combines sampled Windows foreground time, active website time, connection activity and personal screen-time reminders.
 
 ## Install
 
-Run [Dayarc-Setup.exe](release/Dayarc-Setup.exe) on Windows x64. This per-user NSIS installer creates Start menu and desktop shortcuts. A local build may be unsigned. For public distribution, use a trusted Windows signing certificate and verify the publisher. Windows reputation and organization policies still apply.
+Run [Takt-Setup.exe](release/Takt-Setup.exe) on Windows x64. This per-user NSIS installer creates Start menu and desktop shortcuts. A local build may be unsigned. For public distribution, use a trusted Windows signing certificate and verify the publisher. Windows reputation and organization policies still apply.
 
-Create a local profile and leave Dayarc running or minimized. Closing the app stops desktop collection. Install the [companion extension](browser-extension/README.md) from [Dayarc-Extension.zip](release/Dayarc-Extension.zip). This ZIP is separate from the Windows installer.
+Create a local profile and leave Takt running or minimized. Closing the app stops desktop collection. Install the [companion extension](browser-extension/README.md) from [Takt-Extension.zip](release/Takt-Extension.zip). This ZIP is separate from the Windows installer.
 
 ## Data and migration
 
-The packaged default is SQLite in the Windows user's Dayarc application data directory. Passwords are hashed. The database itself is not encrypted. The 30-day window is a display filter. Older rows remain until reset. The extension sends hostname totals to the signed-in profile via loopback. Its queue lives for the current browser session. Screen time is sampled every five seconds, connection activity every ten seconds. Idle detection uses a 60-second threshold. Website time and Windows time are independent. Response sizes exclude streams without Content-Length and are estimates.
+The packaged default is SQLite in the Windows user's existing Dayarc application data directory. Passwords are hashed. The database itself is not encrypted. The 30-day window is a display filter. Older rows remain until reset. The extension sends hostname totals to the signed-in profile via loopback. Its queue lives for the current browser session. Screen time is sampled every five seconds, connection activity every ten seconds. Idle detection uses a 60-second threshold. Website time and Windows time are independent. Response sizes exclude streams without Content-Length and are estimates.
 
 Legacy MongoDB accounts and history are not copied to SQLite. To use an existing database, supply MONGO_DB_URI to the running process before launch, only in a trusted environment. Development and standalone server commands also load the project .env. The packaged app does not load that file. Never distribute database credentials. The optional Gemini summary requires GEMINI_API_KEY and sends the day's total and top three application names and durations only when requested. If a legacy installer containing .env was distributed, rotate those database, API and session secrets.
+
+## Typography and activity charts
+
+Takt includes Geist and Geist Mono. The optional Profile setting for local SF fonts requires separate usage rights for Windows. Set TAKT_FONT_DIR to a folder with SF Pro and SF Mono subfolders if your local Apple Fonts directory is elsewhere. The font files stay out of the package. The hourly chart uses samples collected since version 1.3. Older days retain their original totals.
 
 ## Build and verify
 
@@ -20,6 +24,6 @@ Use Node 22.13 or newer on Windows x64 with npm. Run npm ci, then npm run build:
 
 ## Updates
 
-Updates use the public GitHub releases at https://github.com/DhruuvShah/Clarity-Digital-Wellbeing-App/releases. Install Dayarc 1.2.1 manually if your existing build points at Dayarc-Releases. Keep the existing app ID. Increase the version for each release. On a trusted Windows build host, configure electron-builder signing credentials (CSC_LINK and CSC_KEY_PASSWORD) and GitHub release access (GH_TOKEN) through the environment. npm run release requires signing and publishes through electron-builder. Check the release status and publish the draft when ready. Verify that latest.yml, the matching EXE and its blockmap are available from the public release. Distribute the extension ZIP separately.
+Updates use the public GitHub releases at https://github.com/DhruuvShah/Clarity-Digital-Wellbeing-App/releases. Dayarc 1.2.1 uses the same GitHub feed. The existing Windows installation identity, application data directory and local API service name are preserved for compatibility. Keep the existing app ID. Increase the version for each release. On a trusted Windows build host, configure electron-builder signing credentials (CSC_LINK and CSC_KEY_PASSWORD) and GitHub release access (GH_TOKEN) through the environment. npm run release requires signing and publishes through electron-builder. Check the release status and publish the draft when ready. Verify that latest.yml, the matching EXE and its blockmap are available from the public release. Distribute the extension ZIP separately.
 
 The installed app checks after sign-in and every four hours. You can check manually in the sidebar. An available update downloads automatically. Select Restart to Update after it finishes. Test on a separate Windows profile with an older installed version before a rollout. An unpacked extension needs a manual reload after replacing its files.

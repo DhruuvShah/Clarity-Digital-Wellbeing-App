@@ -8,7 +8,7 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ 
-  title = "Welcome to Dayarc",
+  title = "Welcome to Takt",
   description = "Use the app for a while and then your data will get generated. Currently no data.",
   icon = <Sparkles className="w-8 h-8 text-google-blue" />
 }: EmptyStateProps) {

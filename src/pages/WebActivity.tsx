@@ -1,3 +1,7 @@
+import { ActivityChart } from '../components/ActivityChart'
+import { lastMonth } from '../lib/period'
+import { Link } from 'react-router-dom'
+import { format } from 'date-fns'
 import { useState } from "react";
 import { PageTransition } from '../components/PageTransition';
 import { formatDuration, formatDataSize } from "../lib/data";
@@ -20,6 +24,7 @@ export function WebActivity() {
   const { data: history, loading, error } = useHistoricalData();
   const { webLimits } = useAppLimits();
   const [selectedApp, setSelectedApp] = useState<AppUsage | null>(null);
+  const [index,select] = useState(0)
   const [isClearing, setIsClearing] = useState(false);
 
   const handleClearWebActivity = async () => {
@@ -47,47 +52,33 @@ export function WebActivity() {
 
   if (error) return <div className="p-8" role="alert">Cannot load website activity. Retrying…</div>
 
-  const todayData = history.length > 0 ? history[history.length - 1] : { apps: [] };
+  const days=lastMonth(history,true)
+  const todayData=days[index]
   const browsers = todayData.apps.filter((a) => a.tabs && a.tabs.length > 0);
   const allTabs = browsers.flatMap((b) => (b.tabs || []).map(tab => ({...tab,browser:b})));
   const sortedTabs = [...allTabs].sort((a, b) => b.timeSpentMs - a.timeSpentMs);
   const totalWebTime = allTabs.reduce((acc, tab) => acc + tab.timeSpentMs, 0);
 
   return (
-    <PageTransition className="p-6 md:p-8 space-y-6 max-w-5xl mx-auto">
-      <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-text-main tracking-tight font-display">
-            Web Activity
-          </h2>
-          <p className="text-text-muted mt-1 font-medium text-xs">
-            Focused time by website. Download sizes are estimates.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-2 px-3.5 py-1.5 bg-google-green/10 text-google-green rounded-full border border-google-green/20 text-xs font-bold uppercase tracking-wider">
-            <ShieldCheck className="w-4 h-4" />
-            Today
-          </div>
-          <button
-            onClick={handleClearWebActivity}
-            disabled={isClearing}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-surface hover:bg-surface-hover border border-border rounded-full text-xs font-bold text-text-muted hover:text-text-main transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Clear all tracked browser domain data"
-          >
-            <RotateCcw className={cn('w-3.5 h-3.5', isClearing && 'animate-spin')} />
-            {isClearing ? 'Clearing...' : 'Clear Web Activity'}
-          </button>
-        </div>
+    <PageTransition className="overview web-page">
+      <header className="page-head">
+        <h1>Web activity</h1>
+        <Link to="/architecture" className="chip">Connect browser</Link>
+        <button className="tool" disabled={isClearing} title="Clear all website history" onClick={handleClearWebActivity}><RotateCcw/></button>
       </header>
-
-
-
+      <div className="panel web-chart">
+        <div><span className="kicker">{index?format(todayData.fullDate,'EEEE, MMM d'):'Today'}</span>
+          <strong>{formatDuration(totalWebTime)}</strong>
+          <p>{new Set(allTabs.map(t=>t.url)).size} websites · {formatDataSize(allTabs.reduce((n,t)=>n+(t.dataUsageBytes||0),0))} estimated</p>
+          <p>{Object.keys(webLimits).length} website limits</p>
+        </div>
+        <ActivityChart days={days} index={index} select={select} web/>
+      </div>
       {allTabs.length === 0 && (
         <div className="py-8">
           <EmptyState 
-            title="No website activity yet"
-            description="Open the Dayarc extension in Chrome or Edge, then spend a minute on a website."
+            title="No website activity for this day"
+            description="Open the Takt extension in Chrome or Edge, then spend a minute on a website."
             icon={<Globe className="w-8 h-8 text-google-blue" />}
           />
         </div>
@@ -95,43 +86,6 @@ export function WebActivity() {
 
       {allTabs.length > 0 && (
       <>
-      <motion.div
-        className="grid grid-cols-1 md:grid-cols-2 gap-5"
-        variants={containerVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        <motion.div variants={itemVariants} className="bg-surface border border-border rounded-2xl p-5 shadow-xs transition-all duration-200">
-          <div className="flex items-center gap-2 text-text-muted mb-2">
-            <Clock className="w-4 h-4 text-google-blue" />
-            <h3 className="text-xs font-bold uppercase tracking-wider">
-              Time in Browser
-            </h3>
-          </div>
-          <div className="text-3xl font-bold font-display text-text-main">
-            {formatDuration(totalWebTime)}
-          </div>
-          <div className="mt-3 text-xs text-text-muted font-medium">
-            Total time spent on websites today
-          </div>
-        </motion.div>
-
-        <motion.div variants={itemVariants} className="bg-surface border border-border rounded-2xl p-5 shadow-xs transition-all duration-200">
-          <div className="flex items-center gap-2 text-text-muted mb-2">
-            <Layers className="w-4 h-4 text-google-red" />
-            <h3 className="text-xs font-bold uppercase tracking-wider">
-              Active Domain Limits
-            </h3>
-          </div>
-          <div className="text-3xl font-bold font-display text-text-main">
-            {Object.keys(webLimits).length}
-          </div>
-          <div className="mt-3 text-xs text-text-muted font-medium">
-            Configured website daily quotas
-          </div>
-        </motion.div>
-      </motion.div>
-
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -161,7 +115,7 @@ export function WebActivity() {
                 key={i}
                 initial={{ opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.2, delay: i * 0.04 }}
+                transition={{ duration: 0.2, delay: Math.min(i,6) * 0.035 }}
                 onClick={() => {
                   const app = tab.browser;
                   if (app) {
@@ -212,6 +166,7 @@ export function WebActivity() {
       {selectedApp && (
         <AppDetailModal
           app={selectedApp}
+          initialDate={todayData.date}
           history={history}
           onClose={() => setSelectedApp(null)}
         />

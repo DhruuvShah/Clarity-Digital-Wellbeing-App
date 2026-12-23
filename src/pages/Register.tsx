@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Mail, Lock, User, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
-import { Horizon } from '../components/Horizon';
+import { EntryArt } from '../components/Identity';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Register() {
@@ -30,8 +30,7 @@ export function Register() {
 
   return (
     <div className="entry">
-      <div className="cover"><Horizon/><div className="brand"><img width="44" alt="" src="/Favicon.svg"/>Dayarc</div>
-        <div className="intro">Your day,<br/>in focus.</div></div>
+      <EntryArt/>
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -40,7 +39,7 @@ export function Register() {
         <div className="flex flex-col items-center text-center mb-6">
 
           <h1 className="text-2xl font-bold font-display text-text-main tracking-tight">Create a profile</h1>
-          <p className="text-xs text-text-muted mt-1 font-medium">Track screen time while signed in to Dayarc.</p>
+          <p className="text-xs text-text-muted mt-1 font-medium">Track screen time while signed in to Takt.</p>
         </div>
 
         {error && (

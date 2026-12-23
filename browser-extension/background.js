@@ -41,6 +41,17 @@ function sample() {
   return mutate(async s => {
     const [win, idle] = await Promise.all([chrome.windows.getLastFocused({populate:true}).catch(()=>null), chrome.idle.queryState(60)])
     if (s.active && now > s.at && now-s.at <= 75000 && idle !== 'locked') {
+      // Keep only 30 one-minute totals for the current session's popup.
+      // Split crossings at the minute boundary instead of moving whole samples.
+      s.minutes ??= {}
+      for (let at=s.at; at<now;) {
+        const minute = Math.floor(at/60000)
+        const end = Math.min(now,(minute+1)*60000)
+        s.minutes[minute] = (s.minutes[minute] || 0) + end-at
+        at = end
+      }
+      const first = Math.floor(now/60000)-29
+      for (const minute of Object.keys(s.minutes)) if (+minute<first) delete s.minutes[minute]
       const midnight = new Date(now).setHours(0,0,0,0)
       if (s.at < midnight) record(s,s.active,s.at,midnight-s.at,0)
       record(s,s.active,now,now-Math.max(midnight,s.at),0)
@@ -82,11 +93,12 @@ async function flush() {
   if (!desktop) desktop = await Promise.any(Array.from({length:11},(_,i)=>connect(3000+i))).catch(()=>null)
   if (!desktop?.owner) return mutate(s=>{
     s.owner = s.active = null
-    s.status = desktop?.code === 401 ? 'Sign in to Dayarc' : desktop ? 'Storage unavailable' : 'Open Dayarc on Windows'
+    s.minutes = {}
+    s.status = desktop?.code === 401 ? 'Sign in to Takt' : desktop ? 'Storage unavailable' : 'Open Takt on Windows'
   })
   const {owner,port,post} = desktop
   const batch = await mutate(s=>{
-    if (s.owner !== owner) s.active = null
+    if (s.owner !== owner) { s.active = null; s.minutes = {} }
     s.owner = owner
     s.port = port
     s.status = 'Connected'
@@ -110,7 +122,7 @@ function sync() {
 }
 chrome.runtime.onMessage.addListener((msg,_,reply)=>{
   if (msg !== 'sync') return
-  sync().then(s=>reply({status:s.status,active:s.active,count:s.queue.length+s.pending.length,synced:s.synced})).catch(()=>reply(null))
+  sync().then(s=>reply({status:s.status,active:s.active,count:s.queue.length+s.pending.length,synced:s.synced,minutes:s.minutes || {}})).catch(()=>reply(null))
   return true
 })
 chrome.alarms.onAlarm.addListener(a=>{if(a.name==='dayarc') sync()})

@@ -1,5 +1,7 @@
 import express from "express";
 import path from "path";
+import os from "node:os";
+import { existsSync } from "node:fs";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
 import { connectMongo, isMongoConnected } from "./db.js";
@@ -27,6 +29,22 @@ async function startServer() {
     next();
   });
   app.use(express.json());
+
+  // Local, opt-in typography. Only explicitly listed faces can be requested.
+  const root = process.env.TAKT_FONT_DIR || path.join('D:/', os.userInfo().username.split(' ')[0], 'Apple Fonts')
+  const faces = new Map([
+    ['display', 'SF Pro/SF-Pro-Display-Medium.otf'],
+    ['headline', 'SF Pro/SF-Pro-Display-Semibold.otf'],
+    ['body', 'SF Pro/SF-Pro-Text-Regular.otf'],
+    ['medium', 'SF Pro/SF-Pro-Text-Medium.otf'],
+    ['bold', 'SF Pro/SF-Pro-Text-Semibold.otf'],
+    ['mono', 'SF Mono/SF-Mono-Regular.otf']
+  ])
+  app.get('/api/type/:face', requireAuth, (req, res) => {
+    const face = faces.get(String(req.params.face))
+    if (!face || !existsSync(path.join(root, face))) return res.sendStatus(404)
+    res.set('Cache-Control','private, no-store').sendFile(path.resolve(root,face))
+  })
 
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok", service: "dayarc", protocol: 2, local: !process.env.MONGO_DB_URI, insights: Boolean(process.env.GEMINI_API_KEY) });

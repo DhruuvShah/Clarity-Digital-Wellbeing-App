@@ -1,19 +1,37 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Dayarc</title>
-<link rel="stylesheet" href="glass.css"><style>
-body{width:304px;margin:0;padding:22px;background:radial-gradient(ellipse at top right,#396963,transparent 72%),#102932;color:#f8fffb;font:14px "SF Pro Text","Segoe UI",sans-serif}
-header,footer{display:flex;align-items:center;gap:10px}header{font-size:19px;font-weight:600;letter-spacing:-.5px}
-section{background:#ffffff0e;border:1px solid #ffffff26;border-radius:20px;padding:18px;margin:20px 0 14px;box-shadow:inset 0 1px #ffffff16}
-strong{display:block;font-size:19px;overflow-wrap:anywhere;margin:6px 0 15px}small,p{color:#c3d7d5;font-size:12px;line-height:1.55}p{margin:16px 0 0}
-#status{color:#ffd397}#status.live{color:#90f6d6}
-button{margin-left:auto;background:#a7f4dd;color:#112d31;border:0;border-radius:24px;font:600 13px "Segoe UI",sans-serif;padding:9px 15px;cursor:pointer;transition:transform .2s}button:hover{transform:translateY(-2px)}button:disabled{opacity:.6}
-button{position:relative;--lens-fill:radial-gradient(ellipse at 25% 10%,#e0fff4,transparent 49%),linear-gradient(125deg,#61d7bd,#adf0d7 55%,#66c9be)}
-.label{position:relative}
-button:active{transform:scale(.95)}
-@media(prefers-reduced-motion:reduce){button,button:hover,button:active{transform:none;transition:none}}
+<html lang="en"><head><meta charset="utf-8"><title>Takt</title>
+<link rel="stylesheet" href="glass.css">
+<style>
+@font-face{font-family:Geist;src:url(geist.woff2);font-weight:100 900}
+*{box-sizing:border-box}
+body{width:356px;padding:22px;margin:0;background:#121214;color:#f6f4f0;font:13px Geist,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,section,footer,.line,button{display:flex;align-items:center;gap:9px}
+header{font-size:23px;font-weight:620;letter-spacing:-1.1px;margin-bottom:23px}
+#status{margin-left:auto;font-size:11px;letter-spacing:0;font-weight:500;color:#f5a361}
+#status:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:2px}
+#status.live{color:#95dabc}
+article{background:#1d1d20;padding:19px;border:1px solid #313136;border-radius:20px}
+strong{display:block;font-weight:510;font-size:37px;letter-spacing:-1.8px;margin:4px 0}
+small,.line{color:#acacb5;font-size:12px}
+.line,footer{justify-content:space-between}
+#bars{height:68px;display:flex;align-items:end;gap:3px;background:linear-gradient(#333338 1px,transparent 1px) 0 0/100% 50%;margin:14px 0 7px}
+i{flex:1;background:linear-gradient(#ffac72,#ff6328);border-radius:3px;min-height:3px}
+i.empty{background:#55555e}
+section{margin:18px 0;padding-bottom:18px;border-bottom:1px solid #323237}
+section svg{color:#a4a4ad;flex:none}
+#site{margin-left:auto;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{border:0;padding:10px 15px;border-radius:24px;position:relative;cursor:pointer;isolation:isolate;color:#170b04;font:590 13px Geist,"Segoe UI",sans-serif;--lens-fill:linear-gradient(115deg,#ffa55f,#ff652a 65%,#ff8543);background:#ff6328}
+button .lens{z-index:-1}button:hover{filter:brightness(1.09)}button:disabled{opacity:.65}
+button:disabled svg{animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){button:disabled svg{animation:none}}
 </style></head><body>
-<header><img src="icons/icon48.png" width="34" alt="">Dayarc</header>
-<section><small>Active website</small><strong id="site">Checking…</strong><span id="status" role="status">Connecting</span></section>
-<footer><small id="sync"></small><button><span aria-hidden="true" class="lens"><span class="lens-fill"></span></span><span class="label">Sync now</span></button></footer>
-<p>Measures focused website time and estimates downloads from response sizes. Sends daily hostname totals to Dayarc.</p>
+<header><img src="icons/icon48.png" width="30" alt="">Takt<span id="status" role="status">Connecting</span></header>
+<article><small>Active time · last 30 minutes</small>
+<strong id="time">–</strong>
+<div id="bars" aria-label="Active seconds per minute"></div>
+<div class="line"><span>30m ago</span><span>Now</span></div></article>
+<section><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg><small>Active site</small><span id="site">Checking…</span></section>
+<footer><small id="sync"></small><button><span aria-hidden="true" class="lens"><span class="lens-fill"></span></span>
+<svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 0 1 15-6l3 3M21 3v5h-5M21 13a9 9 0 0 1-15 6l-3-3M3 21v-5h5"/></svg>Sync now</button></footer>
 <script type="module" src="popup.js"></script></body></html>

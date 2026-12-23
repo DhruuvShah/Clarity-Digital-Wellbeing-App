@@ -45,6 +45,14 @@ export function AppDetailModal({ app, history, initialDate, onClose }: AppDetail
     setSelectedBarIndex(initialDate ? chartData.findIndex(t=>t.time===initialDate) : chartData.length-1);
   }, [chartData.length,initialDate]);
 
+  useEffect(() => {
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  },[onClose])
+
   const selectedSlot = selectedBarIndex !== null ? chartData[selectedBarIndex] : null;
 
   const displayScreenTime = selectedSlot ? selectedSlot.value : app.timeSpentMs;
@@ -52,7 +60,7 @@ export function AppDetailModal({ app, history, initialDate, onClose }: AppDetail
   const tabs = selectedSlot?.tabs || app.tabs || [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div role="dialog" aria-modal="true" aria-label={app.name} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-surface border border-border rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="p-6 border-b border-border flex justify-between items-start bg-surface shrink-0">
@@ -66,7 +74,7 @@ export function AppDetailModal({ app, history, initialDate, onClose }: AppDetail
             </div>
           </div>
           <button
-            onClick={onClose}
+            aria-label="Close details" onClick={onClose}
             className="p-2 text-text-muted hover:text-text-main transition-all duration-300 rounded-3xl hover:bg-surface-hover cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -193,7 +201,7 @@ export function AppDetailModal({ app, history, initialDate, onClose }: AppDetail
                     {chartData.map((entry, index) => (
                       <Cell
                         key={`cell-${index}`}
-                        fill={index === selectedBarIndex ? "#4285f4" : "var(--color-border-strong)"}
+                        fill={index === selectedBarIndex ? "#ff632e" : "var(--color-border-strong)"}
                         className="transition-colors duration-200 hover:opacity-80"
                       />
                     ))}

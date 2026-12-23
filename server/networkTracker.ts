@@ -10,7 +10,7 @@ const POLL_INTERVAL_MS = 10000;
 // actually doing (Defender, search indexing, the OS's own service host,
 // etc.), plus Dayarc's own process names so it doesn't track itself.
 const IGNORED_PROCESS_NAMES = new Set([
-  "Dayarc", "Clarity",
+  "Takt", "Dayarc", "Clarity",
   "electron",
   "svchost",
   "System",

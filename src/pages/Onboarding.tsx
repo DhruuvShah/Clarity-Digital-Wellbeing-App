@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { User, Briefcase, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-react';
-import { Horizon } from '../components/Horizon';
+import { EntryArt } from '../components/Identity';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Onboarding() {
@@ -30,8 +30,7 @@ export function Onboarding() {
 
   return (
     <div className="entry">
-      <div className="cover"><Horizon/><div className="brand"><img width="44" alt="" src="/Favicon.svg"/>Dayarc</div>
-        <div className="intro">Your day,<br/>in focus.</div></div>
+      <EntryArt/>
       <motion.div className="p-8 max-w-md w-full space-y-6">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-2xl bg-google-blue/10 border border-google-blue/20 flex items-center justify-center text-google-blue shrink-0">
@@ -39,10 +38,10 @@ export function Onboarding() {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold font-display text-text-main">
-                    Personalize Profile
+                    Your workspace
                   </h2>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Confirm your name and role to set up your Dayarc workspace.
+                    Set a display name. Your role is optional.
                   </p>
                 </div>
               </div>
@@ -87,7 +86,7 @@ export function Onboarding() {
 
                 <div className="p-3 bg-bg border border-border rounded-xl flex items-center gap-2.5 text-text-muted text-xs font-medium">
                   <ShieldCheck className="w-4 h-4 text-google-green shrink-0" />
-                  <span>Saved securely to your Dayarc account.</span>
+                  <span>Tracking runs while Takt is open or minimized.</span>
                 </div>
 
                 <button
@@ -95,7 +94,7 @@ export function Onboarding() {
                   disabled={!name.trim() || submitting}
                   className="w-full py-3.5 bg-google-blue hover:bg-google-blue/90 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed mt-2"
                 >
-                  <span>{submitting ? 'Saving…' : 'Launch Dayarc'}</span>
+                  <span>{submitting ? 'Saving…' : 'Launch Takt'}</span>
                   {!submitting && <ArrowRight className="w-4 h-4" />}
                 </button>
               </form>

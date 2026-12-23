@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Mail, Lock, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
-import { Horizon } from '../components/Horizon';
+import { EntryArt } from '../components/Identity';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Login() {
@@ -29,8 +29,7 @@ export function Login() {
 
   return (
     <div className="entry">
-      <div className="cover"><Horizon/><div className="brand"><img width="44" alt="" src="/Favicon.svg"/>Dayarc</div>
-        <div className="intro">Your day,<br/>in focus.</div></div>
+      <EntryArt/>
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -38,8 +37,8 @@ export function Login() {
       >
         <div className="flex flex-col items-center text-center mb-6">
 
-          <h1 className="text-2xl font-bold font-display text-text-main tracking-tight">Welcome back</h1>
-          <p className="text-xs text-text-muted mt-1 font-medium">Sign in to your Dayarc profile.</p>
+          <h1 className="text-2xl font-bold font-display text-text-main tracking-tight">Sign in</h1>
+          <p className="text-xs text-text-muted mt-1 font-medium">Pick up where you left off.</p>
         </div>
 
         {error && (
@@ -93,7 +92,7 @@ export function Login() {
 
         <div className="mt-6 p-3 bg-bg border border-border rounded-xl flex items-center gap-2.5 text-text-muted text-xs font-medium">
           <ShieldCheck className="w-4 h-4 text-google-green shrink-0" />
-          <span>New to this PC? Create a profile to start tracking.</span>
+          <span>Desktop tracking pauses when you sign out.</span>
         </div>
 
         <p className="text-center text-xs text-text-muted font-medium mt-6">

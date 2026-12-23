@@ -1,22 +1,13 @@
 import { Lens } from './Lens'
 import { motion, useReducedMotion } from 'motion/react'
 import { NavLink, useLocation } from 'react-router-dom';
-import {
-  LayoutDashboard,
-  Clock,
-  Moon,
-  CalendarDays,
-  BookOpen,
-  Globe,
-  ArrowUpCircle,
-  PanelLeft,
-  User,
-} from 'lucide-react';
+import { ChartNoAxesCombined, Globe, SlidersHorizontal, Timer, CalendarRange, CircleHelp, Download, RefreshCw, UserRound } from 'lucide-react'
+import { Wordmark } from './Identity'
 import { useState, useEffect } from 'react';
 import { ThemeToggle } from './ThemeToggle';
 type UpdateUiState = 'idle' | 'checking' | 'downloading' | 'ready' | 'up-to-date' | 'error';
 
-export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSidebar: () => void }) {
+export function Topbar() {
   const [updateState, setUpdateState] = useState<UpdateUiState>('idle');
   const [updatePercent, setUpdatePercent] = useState(0);
   const [updateError, setUpdateError] = useState<string | null>(null);
@@ -66,33 +57,36 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
   };
 
   const items = [
-    { path: '/', label: 'Overview', icon: LayoutDashboard },
-    { path: '/web-activity', label: 'Web activity', icon: Globe },
-    { path: '/timers', label: 'Daily limits', icon: Clock },
-    { path: '/bedtime-focus', label: 'Focus & rest', icon: Moon },
-    { path: '/recap', label: '30-day review', icon: CalendarDays },
-    { path: '/architecture', label: 'Tracking guide', icon: BookOpen },
-    { path: '/profile', label: 'Profile', icon: User },
-  ] as const;
-
-  const { pathname } = useLocation()
-  const reduced = useReducedMotion()
-  const selected = items.findIndex(item => item.path === pathname)
-  return <aside className={'rail glass '+(isOpen?'':'compact')}>
-    <div className="brand"><img src="/Favicon.svg" width="35" alt=""/>{isOpen && 'Dayarc'}</div>
-    <button onClick={toggleSidebar} title="Toggle sidebar"><PanelLeft size={17}/>{isOpen && 'Collapse'}</button>
-    <nav>
-      {selected >= 0 && <motion.div className="nav-selector" initial={false}
-        animate={{y:selected*44}} transition={reduced ? {duration:0} : {type:'spring',stiffness:460,damping:34}}>
-        <Lens radius={14}/>
-      </motion.div>}
-      {items.map(({path,label,icon:Icon})=>
-      <NavLink key={path} end to={path} title={label}><Icon size={18}/>{isOpen && label}</NavLink>)}</nav>
-    <div className="mt-auto"/>
-    {window.clarityUpdater && <button title={updateState==='error'?updateError || 'Retry':updateLabel[updateState]}
-      onClick={handleUpdateClick} disabled={['checking','downloading'].includes(updateState)}
-      className={updateState==='ready'?'active':''}>
-      <ArrowUpCircle size={18}/>{isOpen && updateLabel[updateState]}</button>}
-    <ThemeToggle showLabel={isOpen} className="border-none"/>
-  </aside>
+    ['/', 'Activity', ChartNoAxesCombined],
+    ['/web-activity', 'Web', Globe],
+    ['/timers', 'Limits', SlidersHorizontal],
+    ['/bedtime-focus', 'Focus', Timer],
+    ['/recap', 'Review', CalendarRange],
+  ] as const
+  const {pathname}=useLocation()
+  const reduced=useReducedMotion()
+  const busy=['checking','downloading'].includes(updateState)
+  const ready=updateState==='ready'
+  return <header className="topbar">
+    <NavLink className="home-link" title="Overview" to="/"><Wordmark/></NavLink>
+    <nav aria-label="Main">
+      {items.map(([to,label,Icon])=><NavLink key={to} end to={to}>
+        {to===pathname && <motion.span className="tab-lens" layoutId="selected"
+          transition={reduced?{duration:0}:{type:'spring',stiffness:475,damping:36}}>
+          <Lens strength={9}/>
+        </motion.span>}
+        <Icon/>{label}
+      </NavLink>)}
+    </nav>
+    <div className="tools">
+      {window.clarityUpdater && <button className={'tool update '+(ready?'ready':'')} title={updateState==='error'?updateError || 'Retry':updateLabel[updateState]}
+        aria-label={updateLabel[updateState]} onClick={handleUpdateClick} disabled={busy}>
+        {busy?<RefreshCw className="animate-spin"/>:<Download/>}
+        {(ready || updateState==='downloading') && <span>{updateLabel[updateState]}</span>}
+      </button>}
+      <ThemeToggle/>
+      <NavLink className="tool" to="/architecture" title="Connect extension and get help"><CircleHelp/></NavLink>
+      <NavLink className="tool profile-link" to="/profile" title="Profile and settings"><UserRound/></NavLink>
+    </div>
+  </header>
 }
