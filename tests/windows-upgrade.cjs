@@ -45,7 +45,7 @@ async function upgrade() {
   const previousPid = app.process().pid
   const page = await app.firstWindow()
   page.on('pageerror', error => console.error(error.message))
-  assert.equal(await app.evaluate(({ app }) => app.getVersion()), '1.3.1')
+  assert.equal(await app.evaluate(({ app }) => app.getVersion()), '1.3.2')
   await page.locator('input').first().waitFor()
   const origin = new URL(page.url()).origin
   await page.goto(origin + '/register')
@@ -98,7 +98,7 @@ async function upgrade() {
   const history = async ()=>(await read('usage/history')).history.find(row=>row.feelingLog===log)
   const before = await history()
   assert.equal(before.apps.find(a=>a.id==='chrome').tabs[0].timeSpentMs,45000)
-  console.log('Verified Takt 1.3.1 with saved profile, log, browser history and preferences')
+  console.log('Verified Takt 1.3.2 with saved profile, log, browser history and preferences')
   console.log('Waiting for automatic download of', expected)
   const ready = page.getByRole('button', {name:'Restart to Update'})
   await ready.waitFor({timeout:180000}).catch(async error => {

@@ -49,13 +49,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Install published Takt 1.3.1
+      - name: Install published Takt 1.3.2
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $exe = "$env:RUNNER_TEMP\Takt-Setup.exe"
-          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.3.1/Takt-Setup.exe" -OutFile $exe
-          if ((Get-FileHash $exe).Hash -ne '2F0803C193C1E6ECA9ADD7BEEFB6E6453B7CA1780E66A7112CB61C1AC25EE452') { throw 'Unexpected Takt installer' }
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.3.2/Takt-Setup.exe" -OutFile $exe
+          if ((Get-FileHash $exe).Hash -ne 'C1A99F2ED2456E809F616B7CEBF3B01FAABFF98FDEF1AD97A0828BFF5D75EA13') { throw 'Unexpected Takt installer' }
           $installer = Start-Process -FilePath $exe -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
           if ($installer.ExitCode) { throw "NSIS returned $($installer.ExitCode)" }
           npm install --prefix "$env:RUNNER_TEMP\driver" --no-audit --no-fund --ignore-scripts playwright-core@1.62.1 '@electron/asar@3.4.1'

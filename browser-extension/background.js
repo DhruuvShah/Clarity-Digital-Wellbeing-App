@@ -36,15 +36,23 @@ const ready = (async()=>{
   const session = await chrome.storage.session.get(['runId','state'])
   const runId = session.runId || crypto.randomUUID()
   await chrome.storage.session.set({runId})
-  const {browserOnly} = await chrome.storage.local.get('browserOnly')
   const s = await journal() || session.state || {
-    queue:[], pending:[], status:'Connecting', local:!!browserOnly
+    queue:[], pending:[], status:'Connecting'
   }
+  // Old private totals are read-only and never become uploadable records.
   s.privateDays ??= {}
   if (s.today) {
     s.privateDays[s.today.day] = s.today
+    delete s.today
   }
-  if (s.local) s.owner = 'local'
+  if (s.local || s.owner === 'local') {
+    s.owner = null
+    s.minutes = {}
+    s.active = null
+  }
+  delete s.local
+  s.owner ??= null
+  s.days ??= {}
   if (s.runId !== runId) {
     s.active = null
     s.at = 0
@@ -71,15 +79,12 @@ function mutate(fn) {
 }
 
 function record(s, domain, time, ms, bytes) {
-  if (!domain || !s.owner) return
+  if (!domain) return
   const day = dateKey(time)
-  if (s.local) {
-    // This mode has no domain history and never queues reports for an account.
-    const total = s.privateDays[day] ??= {day,ms:0,bytes:0}
-    total.ms += ms
-    total.bytes += bytes
-    return
-  }
+  // Device totals aren't a second upload source. Only the journal below syncs.
+  const total = s.days[day] ??= {ms:0,bytes:0}
+  total.ms += ms
+  total.bytes += bytes
   let r = s.pending.find(v => v.owner === s.owner && v.domain === domain && v.day === day && v.ms+ms <= 86400000 && Number.isSafeInteger(v.bytes+bytes))
   if (!r) {
     r = {id:crypto.randomUUID(), owner:s.owner, browser, domain, day, ms:0, bytes:0}
@@ -111,7 +116,7 @@ function sample() {
       if (s.at < midnight) record(s,s.active,s.at,midnight-s.at,0)
       record(s,s.active,now,now-Math.max(midnight,s.at),0)
     }
-    s.active = win?.focused && idle === 'active' && s.owner ? host(win.tabs.find(t=>t.active)?.url) : null
+    s.active = win?.focused && idle === 'active' ? host(win.tabs.find(t=>t.active)?.url) : null
     s.at = now
   })
 }
@@ -143,32 +148,27 @@ async function connect(port) {
     headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   })
   const response = await post('session',{})
-  return {post, port, owner:response.ok ? (await response.json()).account : null, code:response.status}
+  const owner = response.ok ? (await response.json()).account : null
+  if (response.ok && !/^[a-f0-9]{64}$/.test(owner)) throw Error('Invalid Takt profile')
+  return {post,port,owner,code:response.status}
 }
 
 async function flush() {
   const snapshot = await sample()
-  if (snapshot.local) return mutate(s=>{s.status='Browser only'})
   let desktop = snapshot.port && await connect(snapshot.port).catch(()=>null)
   if (!desktop) desktop = await Promise.any(Array.from({length:11},(_,i)=>connect(3000+i))).catch(()=>null)
   if (!desktop?.owner) return mutate(s=>{
-    if (s.local) return
-    if (desktop?.code === 401) {
-      // Explicit sign-out stops attribution. A closed app just means offline.
-      s.owner = s.active = s.synced = null
-      s.minutes = {}
-      s.status = 'Sign in to Takt'
-    } else {
-      s.status = s.owner ? 'Saved offline' : 'Open Takt to connect'
-    }
+    // A closed desktop retains the last known owner. After a sign-out new
+    // activity waits for the next login. Already assigned reports stay put.
+    if (desktop?.code === 401) s.owner = s.synced = null
+    s.status = 'Saved offline'
   })
   const {owner,port,post} = desktop
   const batch = await mutate(s=>{
-    if (s.local) return
-    if (s.owner !== owner) {
-      s.active = s.synced = null
-      s.minutes = {}
-    }
+    if (s.owner !== owner) s.synced = null
+    // Bind never-sent reports in the same durable commit that freezes their
+    // IDs. Retrying after a lost response cannot move them to another user.
+    for (const item of s.pending) item.owner ??= owner
     s.owner = owner
     s.port = port
     s.status = 'Connected'
@@ -177,7 +177,6 @@ async function flush() {
     s.queue = s.queue.concat(s.pending.filter(r=>r.owner===owner))
     s.pending = s.pending.filter(r=>r.owner!==owner)
   })
-  if (batch.local) return batch
   await sample()
   const accepted = new Set()
   let retry = false
@@ -218,27 +217,13 @@ async function reloadIfUpdated() {
   } catch { /* NSIS may still be replacing the folder. Retry on the next tick. */ }
 }
 
-async function changeMode(local) {
-  await sending
-  await sample()
-  await mutate(s=>{
-    if (s.local === local) return
-    s.local = local
-    s.owner = local ? 'local' : null
-    s.minutes = {}
-    s.active = null
-    s.synced = null
-  })
-}
 chrome.runtime.onMessage.addListener((msg,_,reply)=>{
-  if (!['sync','local','desktop'].includes(msg)) return
-  const respond = async()=>{
-    if (msg !== 'sync') await changeMode(msg === 'local')
-    const s = await sync()
-    reply({status:s.status,active:s.active,count:[...s.queue,...s.pending].filter(r=>r.owner===s.owner).length,synced:s.synced,
-      local:s.local,minutes:s.minutes || {},days:s.local ? s.privateDays : undefined})
-  }
-  respond().catch(()=>reply(null))
+  if (msg !== 'sync') return
+  sync().then(s=>{
+    const count = [...s.pending,...s.queue].filter(r=>r.owner===s.owner).length
+    reply({status:s.status,active:s.active,count,synced:s.synced,
+      minutes:s.minutes || {},days:s.days,archive:s.privateDays,bound:!!s.owner})
+  }).catch(()=>reply(null))
   return true
 })
 chrome.alarms.onAlarm.addListener(a=>{

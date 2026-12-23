@@ -1,7 +1,7 @@
 {
   "name": "dayarc",
   "private": true,
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Takt for Windows | Screen time and focus",
   "author": "Takt",
   "type": "module",

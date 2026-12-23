@@ -67,10 +67,26 @@ async function run(){
       return res
     }
   `+fs.readFileSync(bg,'utf8').replace('Array.from({length:11},(_,i)=>connect(3000+i))','[connect(19309)]'))
+  // Fresh browser with no running desktop and no previous account.
+  await open()
+  await waitFor(s=>s.status==='Saved offline')
+  await visit('first.example')
+  const first=(await state()).pending.find(r=>r.domain==='first.example')
+  assert(first?.ms>0 && first.bytes===12 && first.owner===null)
+  await ctx.close()
+  await open()
+  await waitFor(s=>s.status==='Saved offline')
+  assert.deepEqual((await state()).pending.find(r=>r.id===first.id),first)
   await start()
   await auth('register')
-  await open()
-  await waitFor(s=>s.status==='Connected')
+  // Allow the normal alarm to deliver the unassigned record with no popup.
+  await waitFor(async()=> (await history()).some(t=>t.url==='first.example'))
+  await waitFor(s=>s.status==='Connected' && !s.queue.length)
+  const received=(await history()).filter(t=>t.url==='first.example')
+  assert.equal(received.length,1)
+  assert.equal(received[0].timeSpentMs,first.ms)
+  assert.equal(received[0].dataUsageBytes,first.bytes)
+  console.log('First-run offline capture, restart and automatic first sync passed')
   server.kill()
   await once(server,'exit')
   server=null
@@ -90,24 +106,36 @@ async function run(){
   await worker.evaluate(async()=>{globalThis.drop=true;await sync()})
   assert.equal((await state()).queue[0].id,report.id)
   const saved=await history()
-  assert.equal(saved[0].timeSpentMs,report.ms)
-  assert.equal(saved[0].dataUsageBytes,report.bytes)
+  const offline=saved.find(t=>t.url==='offline.example')
+  assert.equal(offline.timeSpentMs,report.ms)
+  assert.equal(offline.dataUsageBytes,report.bytes)
   await ctx.close()
   await open()
   await waitFor(s=>s.status==='Connected' && !s.queue.length)
   assert.deepEqual(await history(),saved)
   console.log('Owner isolation and lost acknowledgment retry passed')
-  await worker.evaluate(()=>changeMode(true))
-  await visit('private.example')
-  const totals=(await state()).privateDays
+  const totals=(await state()).days
   assert(Object.values(totals)[0]?.ms>0)
+  // Reproduce a pre-upgrade private archive without sending its contents.
+  await worker.evaluate(()=>mutate(s=>{
+    s.local=true
+    s.owner='local'
+    s.privateDays['2025-01-01']={ms:99999,bytes:300}
+  }))
   await ctx.close()
   await open()
-  await waitFor(s=>s.local)
-  assert.deepEqual((await state()).privateDays,totals)
-  await worker.evaluate(async()=>{await changeMode(false);await sync()})
+  await waitFor(s=>s.status==='Connected' && !s.local && s.owner!=='local')
+  assert.deepEqual((await state()).days,totals)
+  assert.equal((await state()).privateDays['2025-01-01'].ms,99999)
   assert.deepEqual(await history(),saved)
-  console.log('Private totals survived and stayed separate')
+  const popup=await ctx.newPage()
+  await popup.goto(worker.url().replace('background.js','popup.html'))
+  await popup.getByText('Connected',{exact:true}).waitFor()
+  assert.equal(await popup.locator('button').count(),0)
+  await popup.locator('#day').fill('2025-01-01')
+  await popup.getByText(/Earlier private totals/).waitFor()
+  await popup.close()
+  console.log('Single popup and private archive migration passed')
   server.kill()
   await once(server,'exit')
   server=null

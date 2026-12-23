@@ -4,13 +4,11 @@
 
 Update Takt, then open Help → Open extension folder. Disable the old standalone copy after syncing. In chrome://extensions or edge://extensions enable Developer mode and select Load unpacked. Choose the installed resources/Takt-Extension folder. Leave Developer mode enabled. The desktop installer refreshes this folder on future releases. An alarm checks the local manifest every 30 seconds and requests a runtime reload once pending reports have cleared. No extension code is fetched from a remote host.
 
-## Browser only
+## Automatic activity tracking
 
-Choose Browser only in the popup. No desktop process or account is needed for this mode. The popup shows a rolling 30-minute chart and a date picker for private daily totals. Active time and estimated bytes persist in this browser profile across restarts and mode changes. This mode keeps no site history and never merges its private totals into desktop accounts.
+Takt begins recording immediately, even before the first desktop launch. The popup shows the last 30 minutes and daily browser totals. Reports recorded before the first connection or after a detected sign-out sync to the next signed-in Takt profile. Once assigned, reports only go to their original profile. Closing Takt keeps the current profile associated with offline activity. Use separate browser profiles on shared devices. Earlier private totals remain local and are visible by date.
 
-## Desktop sync
-
-Sign in once and wait for Connected. Keep desktop sync selected when working offline. Closing Takt switches the extension to Saved offline. It resumes uploads automatically when both apps are running with the same signed-in profile. If the browser is closed, reopen it so its worker can run. A detected sign-out pauses collection. Reports belonging to other accounts wait for their owner.
+No mode selection or sync button is needed. Both apps must be running for delivery. The browser checks for Takt every 30 seconds and retries if the desktop is unavailable.
 
 The worker checkpoints active time about every five seconds and on tab or window changes. Abrupt shutdown may lose the last incomplete interval. The extension stores pending daily host totals in IndexedDB, freezes report IDs before sending and deletes reports only after acknowledgment. Takt commits IDs alongside the day's totals to ignore retries. The popup's chart covers the last 30 minutes. The desktop history view covers the last 30 days.
 
