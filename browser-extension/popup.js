@@ -3,6 +3,9 @@ document.querySelectorAll('.lens-fill').forEach(el=>mountGlass(el))
 const mode = document.querySelector('#mode')
 const button = document.querySelector('footer button')
 let local = false
+const date = document.querySelector('#day')
+const today = ()=>new Date().toLocaleDateString('sv-SE')
+date.onchange = ()=>refresh()
 async function refresh(message='sync') {
   if (button.disabled) return
   mode.disabled = button.disabled = true
@@ -17,11 +20,16 @@ async function refresh(message='sync') {
   document.querySelector('#choice').textContent = data?.local ? 'Connect to desktop' : 'Browser only'
   document.querySelector('#action').textContent = data?.local ? 'Refresh' : 'Sync now'
   document.querySelector('#note').textContent = 'Takt '+chrome.runtime.getManifest().version+' · '+(data?.local
-    ? 'Session totals stay in this browser and clear on restart or mode change.'
-    : 'Browser only works without the desktop app. It keeps separate session totals.')
+    ? 'Daily totals stay private in this browser. Connect for automatic sync of future activity.'
+    : data?.status==='Open Takt to connect' ? 'Sign in to Takt once to start recording offline.'
+    : 'Offline reports sync automatically when the same profile reconnects.')
+  date.hidden = !local
   if (data?.local) {
-    const ms = data.today?.ms || 0
-    document.querySelector('#sync').textContent = 'Today · '+Math.floor(ms/60000)+'m '+Math.floor(ms/1000%60)+'s · '+((data.today?.bytes || 0)/1048576).toFixed(1)+' MB'
+    date.max = today()
+    if (!date.value) date.value = date.max
+    const day = data.days?.[date.value]
+    const ms = day?.ms || 0
+    document.querySelector('#sync').textContent = Math.floor(ms/60000)+'m '+Math.floor(ms/1000%60)+'s · '+((day?.bytes || 0)/1048576).toFixed(1)+' MB'
   }
   const minute = Math.floor(Date.now()/60000)
   const samples = Array.from({length:30},(_,i)=>data?.minutes?.[minute-29+i] || 0)

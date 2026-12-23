@@ -15,7 +15,7 @@ export function Architecture() {
         catch {show('Could not open the folder. Look under resources in your Takt installation.')}
       }}>Open extension folder</Button>}
       {folder && <p className="break-all" role="status">{folder}</p>}
-      <p>For desktop history, stay signed in and keep Takt running or minimized. For private browser totals, select Browser only in the popup. Those totals stay in that browser and are never synced to Takt.</p>
+      <p>Connect while signed in once. If Takt closes, the extension saves website reports in your browser and retries every 30 seconds when both are running. Only the matching profile receives them. Signing out pauses tracking once detected. Browser only keeps private daily totals separate from sync.</p>
     </section>
     <section className="panel space-y-3"><h2>How Takt counts time</h2>
       <p>Takt checks the foreground Windows app every five seconds. It skips its own window and pauses after one minute without input. Focus changes count entries into an app, including returns to an open window.</p>

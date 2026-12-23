@@ -41,6 +41,13 @@ test('offline accounts, history, duplicate reports, concurrent samples and reset
     }))
   ])
   assert.equal((await post('track',{...report,id:randomUUID(),bytes:0,ms:1500})).status,204)
+  // Simulate a lost acknowledgment followed by a busy day and a very late retry.
+  await changeDay(id,today,day=>{
+    day.reports.push(...Array.from({length:2050},()=>randomUUID()))
+  })
+  const next = {...report,id:randomUUID(),domain:'later.example.test',ms:100,bytes:0}
+  assert.equal((await post('track',next)).status,204)
+  assert.equal((await post('track',report)).status,204)
   const days=await historyFor(id)
   assert.equal(days.length,1)
   assert.equal(days[0].apps.length,1)

@@ -31,7 +31,8 @@ extensionRouter.post('/track', async (req, res) => {
     await changeDay(userId, day, record => {
       if (record.reports.includes(id)) return
       record.reports.push(id)
-      record.reports = record.reports.slice(-2048)
+      // Keep receipts for the lifetime of the day. An offline browser can
+      // retry an acknowledged report after thousands of intervening writes.
       const app = appFor(record, browser === 'chrome' ? 'Google Chrome' : 'Microsoft Edge', browser)
       app.category = 'Web Browser'
       app.tabs ??= []

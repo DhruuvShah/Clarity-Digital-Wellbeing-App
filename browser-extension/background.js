@@ -1,5 +1,5 @@
 const browser = navigator.userAgent.includes('Edg/') ? 'msedge' : 'chrome'
-const storage = chrome.storage.session
+
 const host = url => {
   try {
     const {protocol, hostname} = new URL(url)
@@ -12,35 +12,75 @@ function dateKey(time) {
   return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-')
 }
 
-// A single writer prevents concurrent response events losing increments.
-let writes = Promise.resolve()
+// Persist a consistent snapshot before acknowledging a measurement or sending
+// a report. Only the sampling cursor is tied to a particular browser session.
+const database = new Promise((resolve,reject)=>{
+  const request = indexedDB.open('takt-activity',1)
+  request.onupgradeneeded = ()=>request.result.createObjectStore('journal')
+  request.onsuccess = ()=>resolve(request.result)
+  request.onerror = ()=>reject(request.error)
+})
+
+async function journal(value) {
+  const db = await database
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('journal', value ? 'readwrite' : 'readonly', {durability:'strict'})
+    const store = tx.objectStore('journal')
+    const request = value ? store.put(value,'state') : store.get('state')
+    tx.oncomplete = ()=>resolve(request.result)
+    tx.onabort = ()=>reject(tx.error)
+  })
+}
+
+const ready = (async()=>{
+  const session = await chrome.storage.session.get(['runId','state'])
+  const runId = session.runId || crypto.randomUUID()
+  await chrome.storage.session.set({runId})
+  const {browserOnly} = await chrome.storage.local.get('browserOnly')
+  const s = await journal() || session.state || {
+    queue:[], pending:[], status:'Connecting', local:!!browserOnly
+  }
+  s.privateDays ??= {}
+  if (s.today) {
+    s.privateDays[s.today.day] = s.today
+  }
+  if (s.local) s.owner = 'local'
+  if (s.runId !== runId) {
+    s.active = null
+    s.at = 0
+    s.runId = runId
+  }
+  await journal(s)
+  if (session.state) await chrome.storage.session.remove('state')
+  return s
+})()
+
+// One serialized writer. A failed commit cannot leak an uncommitted report
+// into the uploader or leave an acknowledged report with a new ID.
+let writes = ready
 function mutate(fn) {
-  const run = writes.then(async () => {
-    const {state = {queue:[], pending:[], status:'Connecting'}} = await storage.get('state')
-    if (state.local === undefined) {
-      const {browserOnly=false} = await chrome.storage.local.get('browserOnly')
-      state.local = browserOnly
-      if (browserOnly) state.owner = 'local'
-    }
+  const prior = writes
+  const run = prior.then(async previous=>{
+    const state = structuredClone(previous)
     await fn(state)
-    await storage.set({state})
+    await journal(state)
     return state
   })
-  writes = run.catch(console.error)
+  writes = run.catch(error=>{console.error('Unable to save activity',error); return prior})
   return run
 }
+
 function record(s, domain, time, ms, bytes) {
   if (!domain || !s.owner) return
   const day = dateKey(time)
   if (s.local) {
     // This mode has no domain history and never queues reports for an account.
-    if (day !== dateKey(Date.now())) return
-    if (s.today?.day !== day) s.today = {day,ms:0,bytes:0}
-    s.today.ms += ms
-    s.today.bytes += bytes
+    const total = s.privateDays[day] ??= {day,ms:0,bytes:0}
+    total.ms += ms
+    total.bytes += bytes
     return
   }
-  let r = s.pending.find(v => v.domain === domain && v.day === day)
+  let r = s.pending.find(v => v.owner === s.owner && v.domain === domain && v.day === day && v.ms+ms <= 86400000 && Number.isSafeInteger(v.bytes+bytes))
   if (!r) {
     r = {id:crypto.randomUUID(), owner:s.owner, browser, domain, day, ms:0, bytes:0}
     s.pending.push(r)
@@ -53,8 +93,12 @@ function sample() {
   const now = Date.now()
   return mutate(async s => {
     const [win, idle] = await Promise.all([chrome.windows.getLastFocused({populate:true}).catch(()=>null), chrome.idle.queryState(60)])
+    if (s.minutes) {
+      const first = Math.floor(now/60000)-29
+      for (const minute of Object.keys(s.minutes)) if (+minute<first) delete s.minutes[minute]
+    }
     if (s.active && now > s.at && now-s.at <= 75000 && idle !== 'locked') {
-      // Keep only 30 one-minute totals for the current session's popup.
+      // Keep the rolling 30-minute chart across restarts.
       // Split crossings at the minute boundary instead of moving whole samples.
       s.minutes ??= {}
       for (let at=s.at; at<now;) {
@@ -63,8 +107,6 @@ function sample() {
         s.minutes[minute] = (s.minutes[minute] || 0) + end-at
         at = end
       }
-      const first = Math.floor(now/60000)-29
-      for (const minute of Object.keys(s.minutes)) if (+minute<first) delete s.minutes[minute]
       const midnight = new Date(now).setHours(0,0,0,0)
       if (s.at < midnight) record(s,s.active,s.at,midnight-s.at,0)
       record(s,s.active,now,now-Math.max(midnight,s.at),0)
@@ -74,6 +116,10 @@ function sample() {
   })
 }
 
+// Checkpoint active time between alarms. Window events capture normal closes.
+// A suspended worker resumes via Chrome alarms, without counting closed time.
+setInterval(()=>{ writes.then(s=>{if(s.active) sample().catch(console.error)}) },5000)
+chrome.windows.onRemoved.addListener(()=>sample())
 chrome.idle.setDetectionInterval(60)
 chrome.idle.onStateChanged.addListener(()=>sample())
 chrome.windows.onFocusChanged.addListener(()=>sample())
@@ -106,31 +152,50 @@ async function flush() {
   let desktop = snapshot.port && await connect(snapshot.port).catch(()=>null)
   if (!desktop) desktop = await Promise.any(Array.from({length:11},(_,i)=>connect(3000+i))).catch(()=>null)
   if (!desktop?.owner) return mutate(s=>{
-    s.owner = s.active = null
-    s.minutes = {}
-    s.status = desktop?.code === 401 ? 'Sign in to Takt' : desktop ? 'Storage unavailable' : 'Open Takt on Windows'
+    if (s.local) return
+    if (desktop?.code === 401) {
+      // Explicit sign-out stops attribution. A closed app just means offline.
+      s.owner = s.active = s.synced = null
+      s.minutes = {}
+      s.status = 'Sign in to Takt'
+    } else {
+      s.status = s.owner ? 'Saved offline' : 'Open Takt to connect'
+    }
   })
   const {owner,port,post} = desktop
   const batch = await mutate(s=>{
     if (s.local) return
-    if (s.owner !== owner) { s.active = null; s.minutes = {} }
+    if (s.owner !== owner) {
+      s.active = s.synced = null
+      s.minutes = {}
+    }
     s.owner = owner
     s.port = port
     s.status = 'Connected'
-    s.queue = [...s.queue,...s.pending].filter(r=>r.owner===owner)
-    s.pending = []
+    // Freeze payloads before transmission. New samples get new report IDs,
+    // even when a response is lost after the server committed the old one.
+    s.queue = s.queue.concat(s.pending.filter(r=>r.owner===owner))
+    s.pending = s.pending.filter(r=>r.owner!==owner)
   })
   if (batch.local) return batch
   await sample()
-  for (const item of batch.queue.slice(0,100)) {
+  const accepted = new Set()
+  let retry = false
+  for (const item of batch.queue.filter(r=>r.owner===owner).slice(0,100)) {
     const result = await post('track',item).catch(()=>null)
-    if (result?.status !== 204) {
-      await mutate(s=>{s.status='Waiting to retry'})
-      break
+    if (result?.status === 204) accepted.add(item.id)
+    else {
+      retry = true
+      if (result?.status !== 400) break
     }
-    await mutate(s=>{s.queue = s.queue.filter(r=>r.id!==item.id); s.synced=Date.now()})
   }
-  return (await storage.get('state')).state
+  return mutate(s=>{
+    if (accepted.size) {
+      s.queue = s.queue.filter(r=>!accepted.has(r.id))
+      s.synced = Date.now()
+    }
+    if (retry) s.status = 'Waiting to retry'
+  })
 }
 let sending
 function sync() {
@@ -149,23 +214,20 @@ async function reloadIfUpdated() {
       if (!(await fetch(chrome.runtime.getURL(path),{cache:'no-store'})).ok) return
     }
     await writes
-    const {state} = await storage.get('state')
-    if (state?.pending.length || state?.queue.length) return
     chrome.runtime.reload()
   } catch { /* NSIS may still be replacing the folder. Retry on the next tick. */ }
 }
 
 async function changeMode(local) {
   await sending
-  await mutate(async s=>{
+  await sample()
+  await mutate(s=>{
     if (s.local === local) return
-    await chrome.storage.local.set({browserOnly:local})
     s.local = local
     s.owner = local ? 'local' : null
     s.minutes = {}
     s.active = null
     s.synced = null
-    delete s.today
   })
 }
 chrome.runtime.onMessage.addListener((msg,_,reply)=>{
@@ -173,8 +235,8 @@ chrome.runtime.onMessage.addListener((msg,_,reply)=>{
   const respond = async()=>{
     if (msg !== 'sync') await changeMode(msg === 'local')
     const s = await sync()
-    reply({status:s.status,active:s.active,count:s.queue.length+s.pending.length,synced:s.synced,
-      local:s.local,minutes:s.minutes || {},today:s.today?.day===dateKey(Date.now()) ? s.today : null})
+    reply({status:s.status,active:s.active,count:[...s.queue,...s.pending].filter(r=>r.owner===s.owner).length,synced:s.synced,
+      local:s.local,minutes:s.minutes || {},days:s.local ? s.privateDays : undefined})
   }
   respond().catch(()=>reply(null))
   return true
@@ -182,6 +244,6 @@ chrome.runtime.onMessage.addListener((msg,_,reply)=>{
 chrome.alarms.onAlarm.addListener(a=>{
   if(a.name==='dayarc') sync().then(reloadIfUpdated).catch(console.error)
 })
-chrome.runtime.onStartup.addListener(sync)
+chrome.runtime.onStartup.addListener(()=>sync())
 chrome.runtime.onInstalled.addListener(sync)
 chrome.alarms.get('dayarc').then(a=>{if(!a) chrome.alarms.create('dayarc',{periodInMinutes:0.5})})
