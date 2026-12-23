@@ -65,7 +65,8 @@ import { ShareProfileModal } from '../components/ShareProfileModal';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Profile() {
-  const { data: history } = useHistoricalData();
+  const { data } = useHistoricalData();
+  const history = data.filter(d=>d.totalTimeMs > 0);
   const [dailyGoalMs] = useDailyGoal();
   const { appLimits } = useAppLimits();
   const [showShareModal, setShowShareModal] = useState(false);
@@ -84,7 +85,7 @@ export function Profile() {
     }
     setIsResetting(true);
     try {
-      await resetAllData();
+      await resetAllData(user!.id);
       window.location.reload();
     } catch (err) {
       console.error('Failed to reset data', err);
@@ -94,18 +95,25 @@ export function Profile() {
   };
 
   const isFreshInstall = history.length === 0 || history.every((h) => h.apps.length === 0);
-  const displayName = user?.name || 'Clarity User';
+  const displayName = user?.name || 'Dayarc User';
   const displayProfession = user?.profession || 'Not specified';
   const avatarInitials = displayName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) || 'CU';
-  const todayData = history.length > 0 ? history[history.length - 1] : null;
+  const todayData = data.at(-1);
   const todayTotalMs = todayData ? todayData.totalTimeMs : 0;
   const isGoalPassed = todayTotalMs > dailyGoalMs;
   const goalPercent = todayTotalMs > 0 ? Math.round((todayTotalMs / dailyGoalMs) * 100) : 0;
-  const currentStreak = history.length;
+  let currentStreak = 0;
+  const expected = new Date()
+  if (!todayTotalMs) expected.setDate(expected.getDate()-1)
+  for (const d of [...history].reverse()) {
+    if (d.fullDate.toDateString() !== expected.toDateString()) break
+    currentStreak++
+    expected.setDate(expected.getDate()-1)
+  }
 
   const totalScreenTimeMs = history.reduce((sum, d) => sum + d.totalTimeMs, 0);
   const avgDailyMs = history.length > 0 ? totalScreenTimeMs / history.length : 0;
-  const uniqueAppCount = new Set(history.flatMap((d) => d.apps.map((a) => a.id))).size;
+  const uniqueAppCount = new Set(history.flatMap((d) => d.apps.filter(a=>a.timeSpentMs>0).map((a) => a.id))).size;
   const daysUnderGoal = history.filter((d) => d.totalTimeMs <= dailyGoalMs).length;
   const winRatePercent = history.length > 0 ? Math.round((daysUnderGoal / history.length) * 100) : 0;
 
@@ -286,7 +294,7 @@ export function Profile() {
                 }
               }}
               className="flex items-center gap-2 bg-google-red/10 text-google-red hover:bg-google-red/20 border border-google-red/20 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all shadow-xs cursor-pointer"
-              title="Log out of your Clarity account"
+              title="Log out of your Dayarc account"
             >
               <Trash2 className="w-4 h-4 text-google-red" />
               Log Out

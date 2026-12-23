@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { AppUsage, DailyUsage } from "../lib/types";
 import { formatDuration } from "../lib/data";
-import { X, Clock, MousePointer2, Bell, BarChart2 } from "lucide-react";
+import { X, Clock, MousePointer2, Wifi, BarChart2 } from "lucide-react";
 import { AppIcon } from "./AppIcon";
 import {
   BarChart,
@@ -16,11 +16,12 @@ import {
 
 interface AppDetailModalProps {
   app: AppUsage;
+  initialDate?: string;
   history: DailyUsage[];
   onClose: () => void;
 }
 
-export function AppDetailModal({ app, history, onClose }: AppDetailModalProps) {
+export function AppDetailModal({ app, history, initialDate, onClose }: AppDetailModalProps) {
   // Real per-day totals for this app, pulled from actual tracked history —
   // there's no hourly-granularity tracking anywhere in the pipeline, so this
   // is the finest real breakdown available.
@@ -32,7 +33,7 @@ export function AppDetailModal({ app, history, onClose }: AppDetailModalProps) {
           time: d.date,
           value: entry?.timeSpentMs ?? 0,
           opens: entry?.openCount ?? 0,
-          notifications: entry?.notifications ?? 0,
+          network: entry?.networkActiveMs ?? 0, tabs: entry?.tabs || [],
         };
       }),
     [history, app.id],
@@ -41,14 +42,14 @@ export function AppDetailModal({ app, history, onClose }: AppDetailModalProps) {
   const [selectedBarIndex, setSelectedBarIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    setSelectedBarIndex(chartData.length > 0 ? chartData.length - 1 : null);
-  }, [chartData.length]);
+    setSelectedBarIndex(initialDate ? chartData.findIndex(t=>t.time===initialDate) : chartData.length-1);
+  }, [chartData.length,initialDate]);
 
   const selectedSlot = selectedBarIndex !== null ? chartData[selectedBarIndex] : null;
 
   const displayScreenTime = selectedSlot ? selectedSlot.value : app.timeSpentMs;
   const displayOpens = selectedSlot ? selectedSlot.opens : app.openCount;
-  const displayNotifications = selectedSlot ? selectedSlot.notifications : app.notifications || 0;
+  const tabs = selectedSlot?.tabs || app.tabs || [];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
@@ -94,7 +95,7 @@ export function AppDetailModal({ app, history, onClose }: AppDetailModalProps) {
               <div className="flex items-center gap-2 text-text-muted mb-2">
                 <MousePointer2 className="w-4 h-4 text-google-yellow" />
                 <span className="text-xs font-bold uppercase tracking-wider">
-                  Launches
+                  Focus changes
                 </span>
               </div>
               <div className="text-2xl font-display text-text-main">
@@ -107,13 +108,13 @@ export function AppDetailModal({ app, history, onClose }: AppDetailModalProps) {
 
             <div className="bg-surface border border-border rounded-2xl p-4 shadow-xs">
               <div className="flex items-center gap-2 text-text-muted mb-2">
-                <Bell className="w-4 h-4 text-google-red" />
+                <Wifi className="w-4 h-4 text-google-red" />
                 <span className="text-xs font-bold uppercase tracking-wider">
-                  Notifications
+                  Connected
                 </span>
               </div>
               <div className="text-2xl font-display text-text-main">
-                {displayNotifications}
+                {formatDuration(selectedSlot?.network ?? app.networkActiveMs ?? 0)}
               </div>
               <div className="text-[11px] font-semibold text-text-muted mt-1">
                 {selectedSlot ? selectedSlot.time : "today"}
@@ -203,13 +204,13 @@ export function AppDetailModal({ app, history, onClose }: AppDetailModalProps) {
           </div>
 
           {/* Tab Breakdown (If applicable) */}
-          {app.tabs && app.tabs.length > 0 && (
+          {tabs.length > 0 && (
             <div className="px-6 pb-6 border-t border-border pt-6 bg-surface">
               <h3 className="text-sm font-bold text-text-main mb-4 uppercase tracking-wide">
                 Top Domains
               </h3>
               <div className="space-y-2">
-                {[...app.tabs]
+                {[...tabs]
                   .sort((a, b) => b.timeSpentMs - a.timeSpentMs)
                   .map((tab, i) => (
                     <div
@@ -217,7 +218,7 @@ export function AppDetailModal({ app, history, onClose }: AppDetailModalProps) {
                       className="flex items-center justify-between p-4 bg-surface border border-border rounded-3xl shadow-sm hover:border-border-strong transition-all duration-300 "
                     >
                       <div className="flex items-center gap-3">
-                        <AppIcon src={tab.iconUrl} name={tab.name} size="sm" />
+                        <AppIcon src="" name={tab.name} size="sm" />
                         <div>
                           <div className="text-sm text-text-main font-bold">
                             {tab.name}

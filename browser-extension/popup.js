@@ -1,26 +1,13 @@
-(async () => {
-  const dot = document.getElementById('dot');
-  const text = document.getElementById('statusText');
-  const CANDIDATE_PORTS = Array.from({ length: 11 }, (_, i) => 3000 + i);
-
-  let found = null;
-  for (const port of CANDIDATE_PORTS) {
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(800) });
-      if (res.ok) {
-        found = port;
-        break;
-      }
-    } catch {
-      // try next port
-    }
-  }
-
-  if (found) {
-    dot.className = 'dot connected';
-    text.textContent = `Connected (port ${found})`;
-  } else {
-    dot.className = 'dot disconnected';
-    text.textContent = 'Clarity desktop app not running';
-  }
-})();
+const button = document.querySelector('button')
+async function refresh() {
+  button.disabled = true
+  const data = await chrome.runtime.sendMessage('sync').catch(()=>null)
+  document.querySelector('#site').textContent = data?.active || 'Paused'
+  const status = document.querySelector('#status')
+  status.textContent = data?.status || 'Could not connect'
+  status.classList.toggle('live',data?.status === 'Connected')
+  document.querySelector('#sync').textContent = data?.count ? data.count+' pending' : data?.synced ? 'Synced '+new Date(data.synced).toLocaleTimeString() : 'No reports yet'
+  button.disabled = false
+}
+button.onclick = refresh
+refresh()

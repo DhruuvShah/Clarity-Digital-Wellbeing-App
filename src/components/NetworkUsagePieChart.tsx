@@ -3,7 +3,7 @@ import { Wifi } from 'lucide-react';
 import { formatDuration } from '../lib/data';
 import { AppUsage } from '../lib/types';
 
-const COLORS = ['#4285f4', '#34a853', '#fbbc05', '#ea4335', '#a142f4', '#00acc1', '#ff7043', '#9e9e9e'];
+const COLORS = ['#228479', '#e8a771', '#659aba', '#be7264', '#8672a2', '#70bda9', '#edcb90', '#a7afba'];
 
 export function NetworkUsagePieChart({ apps }: { apps: AppUsage[] }) {
   const data = apps
@@ -23,7 +23,7 @@ export function NetworkUsagePieChart({ apps }: { apps: AppUsage[] }) {
         </h3>
       </div>
       <p className="text-[11px] text-text-muted font-medium mb-4 leading-relaxed">
-        Time each desktop app had an active network connection today. This measures active-networking time, not a data volume (MB/GB) — Windows only exposes real per-process byte counts to processes running with administrator rights.
+        Estimated time with an established TCP connection for the eight most connected apps. Background connections count too.
       </p>
 
       {data.length === 0 ? (

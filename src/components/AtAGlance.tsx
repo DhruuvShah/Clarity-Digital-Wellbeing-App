@@ -1,3 +1,4 @@
+import { apiRequest } from '../lib/api';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { AppUsage } from '../lib/types';
@@ -37,19 +38,7 @@ export function AtAGlance({ apps, totalTimeMs }: { apps: AppUsage[]; totalTimeMs
         .map((a) => `${a.name}: ${Math.round(a.timeSpentMs / 60000)}m`);
       const prompt = `Total screen time today: ${Math.round(totalTimeMs / 60000)} minutes. Top apps: ${topApps.join(', ')}.`;
 
-      const response = await fetch('/api/gemini/summary', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ prompt }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch summary');
-      }
-
-      const data = await response.json();
+      const data = await apiRequest('/gemini/summary',{method:'POST',body:JSON.stringify({prompt})})
       setSummary(data.summary);
     } catch (err: any) {
       setError(err.message || 'An error occurred');
@@ -73,7 +62,7 @@ export function AtAGlance({ apps, totalTimeMs }: { apps: AppUsage[]; totalTimeMs
               </span>
             </h3>
             <p className="text-[11px] text-text-muted font-medium truncate mt-0.5">
-              Insights generated from your local telemetry
+              Sends total time and your top three apps to Gemini
             </p>
           </div>
         </div>

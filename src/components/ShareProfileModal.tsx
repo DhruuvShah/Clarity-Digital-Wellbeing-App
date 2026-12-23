@@ -55,7 +55,7 @@ export function ShareProfileModal({
   const isDark = document.documentElement.classList.contains('dark');
   const totalSlides = 6;
 
-  const shareText = `🌱 Clarity Wellbeing Profile\n👤 ${displayName} (${displayProfession})\n🔥 Streak: ${currentStreak} day${currentStreak === 1 ? '' : 's'}\n⏱ Total Screen Time: ${formatDuration(totalScreenTimeMs)}\n🏆 Top App: ${topApp ? topApp.name : 'N/A'}\n🎯 Today: ${goalPercent}% of goal`;
+  const shareText = `🌱 Dayarc Wellbeing Profile\n👤 ${displayName} (${displayProfession})\n🔥 Streak: ${currentStreak} day${currentStreak === 1 ? '' : 's'}\n⏱ Total Screen Time: ${formatDuration(totalScreenTimeMs)}\n🏆 Top App: ${topApp ? topApp.name : 'N/A'}\n🎯 Today: ${goalPercent}% of goal`;
 
   const handleCopyImage = async () => {
     if (!cardRef.current) return;
@@ -79,7 +79,7 @@ export function ShareProfileModal({
     try {
       const dataUrl = await toPng(cardRef.current, { cacheBust: true, skipFonts: true });
       const link = document.createElement('a');
-      link.download = `clarity-profile-slide-${currentSlide + 1}.png`;
+      link.download = `dayarc-profile-slide-${currentSlide + 1}.png`;
       link.href = dataUrl;
       link.click();
     } catch (e) {
@@ -110,7 +110,7 @@ export function ShareProfileModal({
           <ShieldCheck className="w-4 h-4 text-google-blue" />
           <span>WELLBEING PROFILE</span>
         </div>
-        <span>Clarity.app</span>
+        <span>Dayarc</span>
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display tracking-tight mb-8", titleTextClass)}>
@@ -134,9 +134,9 @@ export function ShareProfileModal({
       <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
         <div className="flex items-center gap-2">
           <Award className="w-4 h-4 text-google-blue" />
-          <span>CLARITY PROFILE</span>
+          <span>DAYARC PROFILE</span>
         </div>
-        <span>Clarity.app</span>
+        <span>Dayarc</span>
       </div>
 
       <div className={cn("w-20 h-20 rounded-3xl border flex items-center justify-center text-google-blue mb-4 mx-auto", subCardBgClass)}>
@@ -161,7 +161,7 @@ export function ShareProfileModal({
           <Flame className="w-4 h-4 text-google-yellow" />
           <span>CONSISTENCY STREAK</span>
         </div>
-        <span>Clarity.app</span>
+        <span>Dayarc</span>
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-8", titleTextClass)}>
@@ -186,7 +186,7 @@ export function ShareProfileModal({
           <Code className="w-4 h-4 text-google-blue" />
           <span>PRIMARY WORKSPACE</span>
         </div>
-        <span>Clarity.app</span>
+        <span>Dayarc</span>
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-8", titleTextClass)}>
@@ -204,7 +204,7 @@ export function ShareProfileModal({
         </div>
         <div className="flex items-center justify-between">
           <span className={cn("text-xs font-bold uppercase", mutedTextClass)}>Tracking</span>
-          <span className="text-lg font-bold text-google-green">100% Local</span>
+          <span className="text-lg font-bold text-google-green">Dayarc</span>
         </div>
       </div>
     </div>,
@@ -216,7 +216,7 @@ export function ShareProfileModal({
           <Award className="w-4 h-4 text-google-yellow" />
           <span>ACHIEVEMENTS ({unlockedCount}/{activeAchievements.length})</span>
         </div>
-        <span>Clarity.app</span>
+        <span>Dayarc</span>
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-6", titleTextClass)}>
@@ -241,7 +241,7 @@ export function ShareProfileModal({
           <ShieldCheck className="w-4 h-4 text-google-green" />
           <span>APP VARIETY</span>
         </div>
-        <span>Clarity.app</span>
+        <span>Dayarc</span>
       </div>
 
       <h2 className={cn("text-3xl md:text-5xl font-bold font-display mb-8", titleTextClass)}>

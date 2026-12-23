@@ -3,23 +3,13 @@ import path from "path";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
 import { connectMongo, isMongoConnected } from "./db.js";
-import { authRouter } from "./auth.js";
+import { authRouter, requireAuth } from "./auth.js";
 import { usageRouter } from "./usage.js";
 import { extensionRouter } from "./extension.js";
 import { startActivityTracker } from "./tracker.js";
 import { startNetworkTracker } from "./networkTracker.js";
 
-// In dev, `npm run dev` is invoked from the project root, so the default
-// process.cwd()-relative lookup finds .env there. In the packaged app,
-// server.cjs runs from inside resources/app.asar/dist, and process.cwd()
-// points at the app's install directory instead — so .env (bundled one
-// level up from the bundled output, see package.json's build.files) has to
-// be located explicitly relative to this file rather than the cwd.
-if (process.env.NODE_ENV === "production") {
-  dotenv.config({ path: path.join(__dirname, "..", ".env") });
-} else {
-  dotenv.config();
-}
+if (!process.env.CLARITY_USER_DATA_DIR) dotenv.config();
 
 async function startServer() {
   await connectMongo();
@@ -27,10 +17,19 @@ async function startServer() {
   const app = express();
   const fallbackPort = Number(process.env.PORT || 3000);
 
+  app.use((req, res, next) => {
+    if (!['localhost','127.0.0.1'].includes(req.hostname)) return res.sendStatus(403);
+    const origin = req.headers.origin;
+    if (origin && origin !== 'http://' + req.headers.host &&
+        !(req.path.startsWith('/api/extension/') && /^chrome-extension:\/\/[a-p]{32}$/.test(origin))) {
+      return res.sendStatus(403);
+    }
+    next();
+  });
   app.use(express.json());
 
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok" });
+    res.json({ status: "ok", service: "dayarc", protocol: 2, local: !process.env.MONGO_DB_URI, insights: Boolean(process.env.GEMINI_API_KEY) });
   });
 
   // Mongoose buffers queries indefinitely while disconnected rather than
@@ -49,17 +48,7 @@ async function startServer() {
     }
     next();
   });
-  // The extension is a passive background reporter, not something a user
-  // is staring at waiting for a response — a DB hiccup should just be a
-  // silent no-op for it rather than a surfaced error.
-  app.use("/api/extension", (req, res, next) => {
-    if (!isMongoConnected()) {
-      return res.status(204).end();
-    }
-    next();
-  });
-
-  // The Clarity browser extension runs as a chrome-extension:// origin,
+  // The Dayarc browser extension runs as a chrome-extension:// origin,
   // which the default same-origin fetch behavior would otherwise block.
   app.use("/api/extension", (req, res, next) => {
     const origin = req.headers.origin;
@@ -78,7 +67,7 @@ async function startServer() {
   app.use("/api/usage", usageRouter);
   app.use("/api/extension", extensionRouter);
 
-  app.post("/api/gemini/summary", async (req, res) => {
+  app.post("/api/gemini/summary", requireAuth, async (req, res) => {
     try {
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) {
@@ -114,7 +103,8 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(__dirname);
-    app.use(express.static(distPath));
+    app.use('/assets', express.static(path.join(distPath, 'assets')));
+    for (const file of ['icon.png', 'Favicon.svg']) app.get('/' + file, (_, res) => res.sendFile(path.join(distPath, file)));
     app.get("*", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });
@@ -154,6 +144,7 @@ async function startServer() {
         throw error;
       }
 
+      if (port >= fallbackPort + 10) throw error;
       port += 1;
     }
   }

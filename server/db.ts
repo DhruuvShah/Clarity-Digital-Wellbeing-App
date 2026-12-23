@@ -11,7 +11,7 @@ export function connectMongo() {
   if (!connectPromise) {
     const uri = process.env.MONGO_DB_URI;
     if (!uri) {
-      console.error("[Mongo] MONGO_DB_URI environment variable is missing");
+
       connectPromise = Promise.resolve(mongoose);
       return connectPromise;
     }
@@ -26,7 +26,7 @@ export function connectMongo() {
 }
 
 export function isMongoConnected() {
-  return mongoose.connection.readyState === 1;
+  return !process.env.MONGO_DB_URI || mongoose.connection.readyState === 1;
 }
 
 const userSchema = new Schema({
@@ -85,6 +85,7 @@ const dailyUsageSchema = new Schema({
   totalTimeMs: { type: Number, default: 0 },
   apps: [appUsageSchema],
   feelingLog: String,
+  reports: [String],
 });
 dailyUsageSchema.index({ userId: 1, dateKey: 1 }, { unique: true });
 

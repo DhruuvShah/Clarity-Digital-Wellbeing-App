@@ -1,141 +1,119 @@
-// Clarity's local server auto-increments past 3000 if that port is taken,
-// so the extension has no fixed address to talk to — it probes a small
-// range and caches whichever one answers /api/health.
-const CANDIDATE_PORTS = Array.from({ length: 11 }, (_, i) => 3000 + i);
-let discoveredPort = null;
-
-function getBrowserName() {
-  const ua = navigator.userAgent;
-  return ua.includes('Edg/') ? 'Microsoft Edge' : 'Google Chrome';
-}
-
-// Collapses a hostname down to its registrable (eTLD+1) domain, e.g.
-// "chat.openai.com" -> "openai.com", "www.youtube.com" -> "youtube.com".
-// Not a full Public Suffix List implementation (that's a ~9000-entry table),
-// just enough to handle the common "co.uk"-style two-part suffixes so a site
-// like "bbc.co.uk" doesn't collapse to the meaningless "co.uk".
-const TWO_PART_SUFFIXES = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'ne', 'or', 'in', 'me']);
-function getRegistrableDomain(hostname) {
-  const parts = hostname.split('.');
-  if (parts.length <= 2) return hostname;
-  const second = parts[parts.length - 2];
-  return parts.slice(TWO_PART_SUFFIXES.has(second) ? -3 : -2).join('.');
-}
-
-// Which top-level site each tab currently has loaded, keyed by tabId. Every
-// background request a page fires off (CDN assets, analytics beacons,
-// backing APIs — e.g. claude.ai pulling from a-api.anthropic.com) shares
-// this same tabId, so attributing bytes to "the site this tab last
-// navigated to" rather than to each individual request's own hostname is
-// what keeps the Web Activity list to sites you actually visited instead of
-// every subresource domain those sites happen to talk to.
-const tabTopDomain = new Map();
-
-chrome.tabs.onRemoved.addListener((tabId) => tabTopDomain.delete(tabId));
-
-async function probePort(port) {
+const browser = navigator.userAgent.includes('Edg/') ? 'msedge' : 'chrome'
+const storage = chrome.storage.session
+const host = url => {
   try {
-    const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(800) });
-    return res.ok ? port : null;
-  } catch {
-    return null;
-  }
+    const {protocol, hostname} = new URL(url)
+    if (!['http:', 'https:'].includes(protocol) || ['localhost','127.0.0.1','[::1]'].includes(hostname)) return null
+    return hostname.replace(/^www\./, '')
+  } catch { return null }
+}
+function dateKey(time) {
+  const d = new Date(time)
+  return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-')
 }
 
-async function discoverPort() {
-  if (discoveredPort && (await probePort(discoveredPort))) {
-    return discoveredPort;
+// A single writer prevents concurrent response events losing increments.
+let writes = Promise.resolve()
+function mutate(fn) {
+  const run = writes.then(async () => {
+    const {state = {queue:[], pending:[], status:'Connecting'}} = await storage.get('state')
+    await fn(state)
+    await storage.set({state})
+    return state
+  })
+  writes = run.catch(console.error)
+  return run
+}
+function record(s, domain, time, ms, bytes) {
+  if (!domain || !s.owner) return
+  const day = dateKey(time)
+  let r = s.pending.find(v => v.domain === domain && v.day === day)
+  if (!r) {
+    r = {id:crypto.randomUUID(), owner:s.owner, browser, domain, day, ms:0, bytes:0}
+    s.pending.push(r)
   }
-  for (const port of CANDIDATE_PORTS) {
-    const found = await probePort(port);
-    if (found) {
-      discoveredPort = found;
-      return found;
-    }
-  }
-  discoveredPort = null;
-  return null;
+  r.ms += ms
+  r.bytes += bytes
 }
 
-// MV3 service workers can be killed and restarted at any time, so an
-// in-memory accumulator would silently lose data. chrome.storage.session
-// survives worker restarts for the lifetime of the browser session, so
-// bytes observed between periodic flushes aren't lost.
-async function addBytes(domain, bytes) {
-  const { clarityBuffer = {} } = await chrome.storage.session.get('clarityBuffer');
-  clarityBuffer[domain] = (clarityBuffer[domain] || 0) + bytes;
-  await chrome.storage.session.set({ clarityBuffer });
+function sample() {
+  const now = Date.now()
+  return mutate(async s => {
+    const [win, idle] = await Promise.all([chrome.windows.getLastFocused({populate:true}).catch(()=>null), chrome.idle.queryState(60)])
+    if (s.active && now > s.at && now-s.at <= 75000 && idle !== 'locked') {
+      const midnight = new Date(now).setHours(0,0,0,0)
+      if (s.at < midnight) record(s,s.active,s.at,midnight-s.at,0)
+      record(s,s.active,now,now-Math.max(midnight,s.at),0)
+    }
+    s.active = win?.focused && idle === 'active' && s.owner ? host(win.tabs.find(t=>t.active)?.url) : null
+    s.at = now
+  })
 }
 
-chrome.webRequest.onCompleted.addListener(
-  (details) => {
-    let url;
-    try {
-      url = new URL(details.url);
-    } catch {
-      return;
-    }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-    // Don't let the extension's own reports back to Clarity get counted as
-    // "browsing data".
-    if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return;
+chrome.idle.setDetectionInterval(60)
+chrome.idle.onStateChanged.addListener(()=>sample())
+chrome.windows.onFocusChanged.addListener(()=>sample())
+chrome.tabs.onActivated.addListener(()=>sample())
+chrome.tabs.onUpdated.addListener((_,change,tab) => { if (tab.active && change.url) sample() })
+chrome.webRequest.onCompleted.addListener(d => {
+  if (d.tabId < 0 || d.fromCache || d.method === 'HEAD' || d.statusCode === 304 || !host(d.url)) return
+  const bytes = Number(d.responseHeaders?.find(h=>h.name.toLowerCase()==='content-length')?.value)
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) return
+  const tab = d.type === 'main_frame' ? Promise.resolve({url:d.url}) : chrome.tabs.get(d.tabId).catch(()=>null)
+  mutate(async s => record(s,host((await tab)?.url),d.timeStamp,0,bytes))
+}, {urls:['http://*/*','https://*/*']}, ['responseHeaders'])
 
-    // Requests not tied to a visible tab (service-worker/background
-    // fetches, prefetches with no tab context) have no "site you're on" to
-    // attribute to.
-    if (details.tabId < 0) return;
-
-    if (details.type === 'main_frame') {
-      tabTopDomain.set(details.tabId, getRegistrableDomain(url.hostname));
-    }
-
-    const site = tabTopDomain.get(details.tabId);
-    if (!site) return; // haven't seen this tab navigate yet — skip rather than misattribute
-
-    const headers = details.responseHeaders || [];
-    const lengthHeader = headers.find((h) => h.name.toLowerCase() === 'content-length');
-    const bytes = lengthHeader?.value ? parseInt(lengthHeader.value, 10) : 0;
-    // Requests without a Content-Length (chunked transfers, streaming
-    // media, websockets) are undercounted here — a known approximation,
-    // not a bug: MV3's webRequest API only exposes declared header sizes,
-    // not actual bytes-on-the-wire for streamed content.
-    if (bytes > 0) {
-      addBytes(site, bytes).catch(() => {});
-    }
-  },
-  { urls: ['<all_urls>'] },
-  ['responseHeaders']
-);
+async function connect(port) {
+  const base = 'http://127.0.0.1:'+port+'/api/'
+  const health = await fetch(base+'health',{signal:AbortSignal.timeout(900),cache:'no-store',redirect:'error'})
+  const h = await health.json()
+  if (h.service !== 'dayarc' || h.protocol !== 2) throw Error('Unknown service')
+  const post = (method,body) => fetch(base+'extension/'+method,{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(3000),
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  })
+  const response = await post('session',{})
+  return {post, port, owner:response.ok ? (await response.json()).account : null, code:response.status}
+}
 
 async function flush() {
-  const { clarityBuffer = {} } = await chrome.storage.session.get('clarityBuffer');
-  const entries = Object.entries(clarityBuffer);
-  if (entries.length === 0) return;
-
-  const port = await discoverPort();
-  if (!port) return; // Clarity desktop app isn't running right now — try again next tick
-
-  // Clear the buffer before sending: if the desktop app is closed mid-send,
-  // we drop that batch rather than replaying possibly-stale byte counts
-  // into a later, unrelated day.
-  await chrome.storage.session.set({ clarityBuffer: {} });
-
-  const browserName = getBrowserName();
-  for (const [domain, bytes] of entries) {
-    try {
-      await fetch(`http://127.0.0.1:${port}/api/extension/track`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ browserName, domain, bytes }),
-      });
-    } catch {
-      // Desktop app closed mid-flush — fine, this is a wellbeing
-      // dashboard, not a billing system.
+  const snapshot = await sample()
+  let desktop = snapshot.port && await connect(snapshot.port).catch(()=>null)
+  if (!desktop) desktop = await Promise.any(Array.from({length:11},(_,i)=>connect(3000+i))).catch(()=>null)
+  if (!desktop?.owner) return mutate(s=>{
+    s.owner = s.active = null
+    s.status = desktop?.code === 401 ? 'Sign in to Dayarc' : desktop ? 'Storage unavailable' : 'Open Dayarc on Windows'
+  })
+  const {owner,port,post} = desktop
+  const batch = await mutate(s=>{
+    if (s.owner !== owner) s.active = null
+    s.owner = owner
+    s.port = port
+    s.status = 'Connected'
+    s.queue = [...s.queue,...s.pending].filter(r=>r.owner===owner)
+    s.pending = []
+  })
+  await sample()
+  for (const item of batch.queue.slice(0,100)) {
+    const result = await post('track',item).catch(()=>null)
+    if (result?.status !== 204) {
+      await mutate(s=>{s.status='Waiting to retry'})
+      break
     }
+    await mutate(s=>{s.queue = s.queue.filter(r=>r.id!==item.id); s.synced=Date.now()})
   }
+  return (await storage.get('state')).state
 }
-
-chrome.alarms.create('clarity-flush', { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === 'clarity-flush') flush();
-});
+let sending
+function sync() {
+  return sending ??= flush().finally(()=>{sending=null})
+}
+chrome.runtime.onMessage.addListener((msg,_,reply)=>{
+  if (msg !== 'sync') return
+  sync().then(s=>reply({status:s.status,active:s.active,count:s.queue.length+s.pending.length,synced:s.synced})).catch(()=>reply(null))
+  return true
+})
+chrome.alarms.onAlarm.addListener(a=>{if(a.name==='dayarc') sync()})
+chrome.runtime.onStartup.addListener(sync)
+chrome.runtime.onInstalled.addListener(sync)
+chrome.alarms.get('dayarc').then(a=>{if(!a) chrome.alarms.create('dayarc',{periodInMinutes:0.5})})

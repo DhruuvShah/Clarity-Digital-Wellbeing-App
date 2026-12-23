@@ -3,7 +3,7 @@ import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './pages/Dashboard';
 import { WebActivity } from './pages/WebActivity';
 import { TimersLimits } from './pages/TimersLimits';
-import { BedtimeFocus } from './pages/BedtimeFocus';
+import { BedtimeFocus, Reminders } from './pages/BedtimeFocus';
 import { MonthlyRecap } from './pages/MonthlyRecap';
 import { Architecture } from './pages/Architecture';
 import { Profile } from './pages/Profile';
@@ -19,9 +19,10 @@ function AppShell() {
   const location = useLocation();
 
   return (
-    <div className="flex h-screen bg-bg text-text-main font-sans overflow-hidden transition-colors">
+    <div className="workspace flex h-screen bg-bg text-text-main font-sans overflow-hidden transition-colors">
+      <Reminders/>
       <Sidebar isOpen={isSidebarOpen} toggleSidebar={() => setIsSidebarOpen((open) => !open)} />
-      <main className="flex-1 overflow-y-auto scrollbar-thin px-2 py-3 sm:px-4 sm:py-4">
+      <main className="flex-1 min-w-0 overflow-y-auto scrollbar-thin">
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/profile" element={<Profile />} />
@@ -38,6 +39,10 @@ function AppShell() {
 }
 
 export default function App() {
+  return <><div className="caption"/><Session/></>
+}
+
+function Session() {
   const { status, user } = useAuth();
 
   if (status === 'loading') {

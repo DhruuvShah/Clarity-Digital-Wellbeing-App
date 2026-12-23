@@ -40,7 +40,7 @@ export function DailyShareModal({
       } catch {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
-        link.download = 'clarity-daily-share.png';
+        link.download = 'dayarc-daily-share.png';
         link.href = url;
         link.click();
         URL.revokeObjectURL(url);
@@ -128,7 +128,7 @@ export function DailyShareModal({
               )}
 
               <div className="mt-8 text-xs font-bold text-text-muted/50 uppercase tracking-widest">
-                Clarity Wellbeing
+                Dayarc Wellbeing
               </div>
             </div>
           </div>

@@ -1,123 +1,51 @@
-import { Router, type Request, type Response } from "express";
-import { DailyUsageModel } from "./db.js";
-import { getActiveUserId } from "./auth.js";
+import { Router } from 'express'
+import { createHash } from 'node:crypto'
+import { getActiveUserId } from './auth.js'
+import { isMongoConnected } from './db.js'
+import { appFor, changeDay, dateKey } from './store.js'
 
-export const extensionRouter = Router();
+export const extensionRouter = Router()
+const account = (id: string) => createHash('sha256').update(id).digest('hex')
 
-function todayKeyAndLabel() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  const dateKey = `${y}-${m}-${d}`;
-  const label = now.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
-  const fullDate = new Date(y, now.getMonth(), now.getDate());
-  return { dateKey, label, fullDate };
-}
+extensionRouter.use((req, res, next) => {
+  if (!/^chrome-extension:\/\/[a-p]{32}$/.test(req.headers.origin || '')) return res.sendStatus(403)
+  if (!isMongoConnected()) return res.sendStatus(503)
+  if (!getActiveUserId()) return res.sendStatus(401)
+  next()
+})
 
-// The Clarity browser extension has no login of its own — it's a passive
-// reporter that only makes sense while its companion desktop app is running
-// and signed in. Data is attributed to whichever account is currently
-// active in the desktop app (the same in-memory session concept the OS
-// activity tracker uses), not to a token the extension would have no way
-// to safely hold.
-extensionRouter.post("/track", async (req: Request, res: Response) => {
-  const userId = getActiveUserId();
-  if (!userId) {
-    // Not an error from the extension's point of view — it just means
-    // nobody is signed into the desktop app right now.
-    return res.status(204).end();
-  }
+extensionRouter.post('/session', (_, res) => res.json({account: account(getActiveUserId()!)}))
 
-  const { browserName, domain, bytes, tabTitle } = req.body || {};
-  // Reject non-string/out-of-range payloads outright — this endpoint takes
-  // no auth token (the extension has none to send), so it's reachable by
-  // any local process, and Mongo update operators like $inc/arrayFilters
-  // expect exactly these shapes. A non-string domain/browserName here isn't
-  // just malformed, it's a potential NoSQL query-shape injection vector.
-  const MAX_STRING_LEN = 512;
-  const MAX_BYTES_PER_REPORT = 10 * 1024 * 1024 * 1024; // 10 GB — anything above this is not a real single report
-  if (
-    typeof browserName !== "string" || browserName.length === 0 || browserName.length > MAX_STRING_LEN ||
-    typeof domain !== "string" || domain.length === 0 || domain.length > MAX_STRING_LEN ||
-    typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0 || bytes > MAX_BYTES_PER_REPORT ||
-    (tabTitle !== undefined && (typeof tabTitle !== "string" || tabTitle.length > MAX_STRING_LEN))
-  ) {
-    return res.status(400).json({ error: "browserName, domain, and a positive bytes value are required" });
-  }
-
-  // Must match the Windows process name the OS activity tracker uses as its
-  // app id (see server/tracker.ts) so browser tab/data-usage reports land on
-  // the same app entry as the browser's own desktop screen time, instead of
-  // creating a second, disconnected "app" for the same browser.
-  const BROWSER_PROCESS_IDS: Record<string, string> = {
-    "Google Chrome": "chrome",
-    "Microsoft Edge": "msedge",
-  };
-  const appId = BROWSER_PROCESS_IDS[browserName] || String(browserName).toLowerCase().replace(/\s+/g, "-");
-  const { dateKey, label, fullDate } = todayKeyAndLabel();
-
-  await DailyUsageModel.updateOne(
-    { userId, dateKey },
-    { $setOnInsert: { userId, dateKey, date: label, fullDate } },
-    { upsert: true }
-  );
-
-  const incrementedTab = await DailyUsageModel.updateOne(
-    { userId, dateKey },
-    { $inc: { "apps.$[app].tabs.$[tab].dataUsageBytes": bytes } },
-    { arrayFilters: [{ "app.id": appId }, { "tab.url": domain }] }
-  );
-
-  if (incrementedTab.modifiedCount > 0) {
-    return res.status(204).end();
-  }
-
-  const appExists = await DailyUsageModel.exists({ userId, dateKey, "apps.id": appId });
-  if (appExists) {
-    await DailyUsageModel.updateOne(
-      { userId, dateKey, "apps.id": appId },
-      {
-        $push: {
-          "apps.$.tabs": {
-            name: tabTitle || domain,
-            url: domain,
-            iconUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`,
-            timeSpentMs: 0,
-            dataUsageBytes: bytes,
-            notifications: 0,
-          },
-        },
+extensionRouter.post('/track', async (req, res) => {
+  const userId = getActiveUserId()!
+  const { id, browser, domain, bytes, ms, day, owner } = req.body || {}
+  if (owner !== account(userId)) return res.sendStatus(409)
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) ||
+      !['chrome','msedge'].includes(browser) ||
+      typeof domain !== 'string' || !/^[a-z0-9._:[\]-]{1,253}$/i.test(domain) ||
+      !Number.isSafeInteger(bytes) || bytes < 0 || !Number.isSafeInteger(ms) ||
+      ms < 0 || ms > 86400000 || !(ms || bytes) ||
+      typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+      dateKey(new Date(day+'T12:00:00')) !== day || day > dateKey()) return res.sendStatus(400)
+  try {
+    await changeDay(userId, day, record => {
+      if (record.reports.includes(id)) return
+      record.reports.push(id)
+      record.reports = record.reports.slice(-2048)
+      const app = appFor(record, browser === 'chrome' ? 'Google Chrome' : 'Microsoft Edge', browser)
+      app.category = 'Web Browser'
+      app.tabs ??= []
+      let tab = app.tabs.find(t => t.url === domain)
+      if (!tab) {
+        tab = {url:domain, name:domain, iconUrl:'', timeSpentMs:0}
+        app.tabs.push(tab)
       }
-    );
-    return res.status(204).end();
+      tab.timeSpentMs += ms
+      tab.dataUsageBytes = (tab.dataUsageBytes || 0) + bytes
+    })
+    res.status(204).end()
+  } catch (error) {
+    console.error('Report failed', error)
+    res.sendStatus(503)
   }
-
-  await DailyUsageModel.updateOne(
-    { userId, dateKey },
-    {
-      $push: {
-        apps: {
-          id: appId,
-          name: browserName,
-          category: "Web Browser",
-          iconUrl: "",
-          timeSpentMs: 0,
-          openCount: 0,
-          notifications: 0,
-          tabs: [
-            {
-              name: tabTitle || domain,
-              url: domain,
-              iconUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`,
-              timeSpentMs: 0,
-              dataUsageBytes: bytes,
-              notifications: 0,
-            },
-          ],
-        },
-      },
-    }
-  );
-  res.status(204).end();
-});
+})

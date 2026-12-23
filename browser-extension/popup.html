@@ -1,53 +1,15 @@
-<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8" />
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Dayarc</title>
 <style>
-  body {
-    width: 260px;
-    padding: 16px;
-    font-family: -apple-system, "Segoe UI", sans-serif;
-    background: #1a1a1a;
-    color: #eee;
-    margin: 0;
-  }
-  h1 {
-    font-size: 14px;
-    margin: 0 0 10px;
-    font-weight: 700;
-  }
-  .status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    font-weight: 700;
-    margin-bottom: 10px;
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #666;
-    flex-shrink: 0;
-  }
-  .dot.connected { background: #34a853; }
-  .dot.disconnected { background: #ea4335; }
-  p {
-    font-size: 11px;
-    color: #999;
-    line-height: 1.5;
-    margin: 0;
-  }
-</style>
-</head>
-<body>
-  <h1>Clarity Web Tracker</h1>
-  <div class="status">
-    <span class="dot" id="dot"></span>
-    <span id="statusText">Checking…</span>
-  </div>
-  <p>Reports per-domain data usage to your local Clarity desktop app for the Web Activity dashboard. Requires the Clarity app to be running.</p>
-  <script src="popup.js"></script>
-</body>
-</html>
+body{width:304px;margin:0;padding:22px;background:radial-gradient(ellipse at top right,#396963,transparent 72%),#102932;color:#f8fffb;font:14px "SF Pro Text","Segoe UI",sans-serif}
+header,footer{display:flex;align-items:center;gap:10px}header{font-size:19px;font-weight:600;letter-spacing:-.5px}
+section{background:#ffffff0e;border:1px solid #ffffff26;border-radius:20px;padding:18px;margin:20px 0 14px;box-shadow:inset 0 1px #ffffff16}
+strong{display:block;font-size:19px;overflow-wrap:anywhere;margin:6px 0 15px}small,p{color:#c3d7d5;font-size:12px;line-height:1.55}p{margin:16px 0 0}
+#status{color:#ffd397}#status.live{color:#90f6d6}
+button{margin-left:auto;background:#a7f4dd;color:#112d31;border:0;border-radius:24px;font:600 13px "Segoe UI",sans-serif;padding:9px 15px;cursor:pointer;transition:transform .2s}button:hover{transform:translateY(-2px)}button:disabled{opacity:.6}
+</style></head><body>
+<header><img src="icons/icon48.png" width="34" alt="">Dayarc</header>
+<section><small>Active website</small><strong id="site">Checking…</strong><span id="status" role="status">Connecting</span></section>
+<footer><small id="sync"></small><button>Sync now</button></footer>
+<p>Measures focused website time and estimates downloads from response sizes. Sends daily hostname totals to Dayarc.</p>
+<script src="popup.js"></script></body></html>

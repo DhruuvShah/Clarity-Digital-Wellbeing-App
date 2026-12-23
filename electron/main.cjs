@@ -1,6 +1,14 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { dialog, app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const { fork } = require('child_process');
+
+if (!app.requestSingleInstanceLock()) app.exit(0);
+app.setAppUserModelId('com.clarity.wellbeing');
+app.on('second-instance', () => {
+  mainWindow?.restore();
+  mainWindow?.show();
+  mainWindow?.focus();
+});
 
 let serverProcess = null;
 let currentPort = 3000;
@@ -47,7 +55,10 @@ function setupAutoUpdater() {
   }
 
   const { autoUpdater } = require('electron-updater');
+  let ready = null;
+  autoUpdater.on('update-downloaded', info => { ready = info.version });
   autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = false;
 
   autoUpdater.on('checking-for-update', () => sendUpdateStatus({ state: 'checking' }));
   autoUpdater.on('update-available', (info) => sendUpdateStatus({ state: 'available', version: info.version }));
@@ -62,6 +73,7 @@ function setupAutoUpdater() {
   });
 
   ipcMain.handle('update:check', async () => {
+    if (ready) return sendUpdateStatus({state:"downloaded", version:ready});
     try {
       await autoUpdater.checkForUpdates();
     } catch (err) {
@@ -71,7 +83,7 @@ function setupAutoUpdater() {
   });
 
   ipcMain.handle('update:install', () => {
-    autoUpdater.quitAndInstall();
+    if (ready) autoUpdater.quitAndInstall(true, true);
   });
 }
 
@@ -81,8 +93,8 @@ function createWindow(port) {
     height: 800,
     minWidth: 900,
     minHeight: 600,
-    title: 'Clarity | Digital Wellbeing',
-    icon: path.join(__dirname, '../public/icon.png'),
+    title: 'Dayarc',
+    icon: path.join(__dirname, '../dist/icon.png'),
     autoHideMenuBar: true,
     // Hides the native icon+title strip while keeping the OS-drawn
     // minimize/maximize/close buttons, so the app's own UI can extend to
@@ -97,21 +109,21 @@ function createWindow(port) {
     },
   });
 
-  mainWindow.loadURL(`http://localhost:${port}`);
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin !== 'http://127.0.0.1:' + port) event.preventDefault();
+  });
+  mainWindow.on('closed', () => { mainWindow = null });
+  mainWindow.loadURL(`http://127.0.0.1:${port}`);
 }
 
 app.whenReady().then(() => {
   setupAutoUpdater();
 
-  if (process.env.NODE_ENV === 'development') {
+  if (!app.isPackaged && process.env.NODE_ENV === 'development') {
     createWindow(currentPort);
   } else {
     const serverPath = path.join(__dirname, '../dist/server.cjs');
-    // The shipped .env's JWT_SECRET is identical across every install of
-    // this app (it's bundled into the installer) — passing this path lets
-    // the server generate and persist its own machine-local secret instead,
-    // so a token forged with the shipped value can't authenticate against
-    // a real installation. See server/auth.ts.
     serverProcess = fork(serverPath, [], {
       env: { ...process.env, NODE_ENV: 'production', CLARITY_USER_DATA_DIR: app.getPath('userData') },
     });
@@ -123,9 +135,14 @@ app.whenReady().then(() => {
       }
     });
 
-    serverProcess.on('error', (err) => {
-      console.error('Server process error:', err);
-    });
+    const failed = () => {
+      if (!serverProcess) return;
+      serverProcess = null;
+      dialog.showErrorBox('Dayarc', 'The local activity service stopped. Restart Dayarc to reconnect.');
+      app.quit();
+    };
+    serverProcess.once('error', failed);
+    serverProcess.once('exit', failed);
   }
 
   app.on('activate', () => {
@@ -144,5 +161,6 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   if (serverProcess) {
     serverProcess.kill();
+    serverProcess = null;
   }
 });

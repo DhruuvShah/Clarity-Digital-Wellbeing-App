@@ -1,20 +1,21 @@
 {
-  "name": "clarity",
+  "name": "dayarc",
   "private": true,
-  "version": "1.0.0",
-  "description": "Next-generation digital wellbeing and screen time tracking dashboard",
-  "author": "Clarity Team",
+  "version": "1.2.0",
+  "description": "Dayarc for Windows • Screen time and focus",
+  "author": "Dayarc",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "tsx server/index.ts",
-    "build": "vite build && esbuild server/index.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
-    "build:exe": "node scripts/build-win-exe.js",
-    "release": "node scripts/build-win-exe.js --publish",
+    "build": "vite build && esbuild server/index.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
+    "build:exe": "npm run lint && npm test && npm run build:extension && npm run build && install-electron && electron-builder --win nsis --x64 --publish never",
+    "release": "npm run lint && npm test && npm run build:extension && npm run build && install-electron && electron-builder --win nsis --x64 --publish always -c.forceCodeSigning=true",
     "start": "node -e \"process.env.NODE_ENV='production';require('./dist/server.cjs')\"",
     "preview": "vite preview",
-    "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "build:extension": "powershell.exe -NoProfile -NonInteractive -Command \"New-Item -ItemType Directory -Force release | Out-Null; Compress-Archive -Path browser-extension/* -DestinationPath release/Dayarc-Extension.zip -Force -ErrorAction Stop\""
   },
   "dependencies": {
     "@google/genai": "^2.12.0",
@@ -37,7 +38,7 @@
     "autoprefixer": "^10.4.21",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
-    "electron": "^34.0.0",
+    "electron": "43.0.0",
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.1",
     "html-to-image": "^1.11.13",
@@ -56,22 +57,21 @@
   },
   "build": {
     "appId": "com.clarity.wellbeing",
-    "productName": "Clarity",
-    "electronVersion": "34.0.0",
+    "productName": "Dayarc",
+    "electronVersion": "43.0.0",
     "directories": {
-      "output": "dist/installer"
+      "output": "release"
     },
     "publish": {
       "provider": "github",
       "owner": "DhruuvShah",
-      "repo": "Clarity-Digital-Wellbeing-App"
+      "repo": "Dayarc-Releases"
     },
     "files": [
       "dist/**/*",
-      "!dist/installer/**",
       "electron/**/*",
       "package.json",
-      ".env"
+      "!.env*"
     ],
     "win": {
       "icon": "public/icon.png",
@@ -80,13 +80,16 @@
       ]
     },
     "nsis": {
-      "oneClick": false,
+      "oneClick": true,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "Clarity",
-      "artifactName": "Clarity-Setup.exe"
-    }
+      "shortcutName": "Dayarc",
+      "artifactName": "Dayarc-Setup.exe"
+    },
+    "electronDist": "node_modules/electron/dist"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

@@ -1,16 +1,16 @@
 import { execFile } from "node:child_process";
-import { DailyUsageModel } from "./db.js";
+import { changeDay, appFor, dateKey } from "./store.js";
 import { getActiveUserId } from "./auth.js";
-import { getIconDataUri } from "./iconExtractor.js";
+
 
 const POLL_INTERVAL_MS = 10000;
 
 // Common Windows system/background processes that would otherwise dominate
 // the network-activity signal with noise unrelated to what the user is
 // actually doing (Defender, search indexing, the OS's own service host,
-// etc.), plus Clarity's own process names so it doesn't track itself.
+// etc.), plus Dayarc's own process names so it doesn't track itself.
 const IGNORED_PROCESS_NAMES = new Set([
-  "Clarity",
+  "Dayarc", "Clarity",
   "electron",
   "svchost",
   "System",
@@ -45,17 +45,6 @@ const IGNORED_PROCESS_NAMES = new Set([
   "audiodg",
   "explorer",
 ]);
-
-function todayKeyAndLabel() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  const dateKey = `${y}-${m}-${d}`;
-  const label = now.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
-  const fullDate = new Date(y, now.getMonth(), now.getDate());
-  return { dateKey, label, fullDate };
-}
 
 // Real per-process byte counts on Windows require subscribing to ETW kernel
 // network trace providers, which need administrator privileges — an OS
@@ -114,39 +103,13 @@ async function tick() {
   const activeProcesses = await getActiveNetworkProcesses();
   if (activeProcesses.length === 0) return;
 
-  const { dateKey, label, fullDate } = todayKeyAndLabel();
-
-  for (const proc of activeProcesses) {
-    const appId = proc.name.toLowerCase();
-
-    const incremented = await DailyUsageModel.updateOne(
-      { userId, dateKey, "apps.id": appId },
-      { $inc: { "apps.$.networkActiveMs": POLL_INTERVAL_MS } }
-    );
-
-    if (incremented.matchedCount === 0) {
-      const iconUrl = await getIconDataUri(proc.exePath);
-      await DailyUsageModel.updateOne(
-        { userId, dateKey },
-        {
-          $setOnInsert: { userId, dateKey, date: label, fullDate },
-          $push: {
-            apps: {
-              id: appId,
-              name: proc.name,
-              category: "Application",
-              iconUrl,
-              timeSpentMs: 0,
-              networkActiveMs: POLL_INTERVAL_MS,
-              openCount: 0,
-              notifications: 0,
-            },
-          },
-        },
-        { upsert: true }
-      );
+  if (getActiveUserId() !== userId) return;
+  await changeDay(userId, dateKey(), day => {
+    for (const proc of activeProcesses) {
+      const app = appFor(day, proc.name);
+      app.networkActiveMs = (app.networkActiveMs || 0) + POLL_INTERVAL_MS;
     }
-  }
+  });
 }
 
 export function startNetworkTracker() {

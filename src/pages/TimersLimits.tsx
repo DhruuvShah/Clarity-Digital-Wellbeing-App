@@ -4,7 +4,7 @@ import { formatDuration } from '../lib/data';
 import { Clock, Plus, Trash2, X, ChevronDown, Globe, Laptop } from 'lucide-react';
 import { AppIcon } from '../components/AppIcon';
 import { cn } from '../lib/utils';
-import { EmptyState } from '../components/EmptyState';
+
 
 import { useDailyGoal } from "../hooks/useDailyGoal";
 import { useAppLimits } from "../hooks/useAppLimits";
@@ -100,9 +100,8 @@ export function TimersLimits() {
   const [newLimitHours, setNewLimitHours] = useState("1");
   
   // Web Limit Modal
-  const [newWebDomain, setNewWebDomain] = useState("youtube.com");
+  const [newWebDomain, setNewWebDomain] = useState("");
   const [newWebHours, setNewWebHours] = useState("1");
-  const [behavior, setBehavior] = useState<"soft" | "strict">("soft");
 
   if (loading) {
     return (
@@ -112,20 +111,8 @@ export function TimersLimits() {
     );
   }
 
-  if (history.length === 0) {
-    return (
-      <PageTransition className="p-6 md:p-8 max-w-5xl mx-auto flex items-center justify-center min-h-[80vh]">
-        <EmptyState 
-          title="Welcome to Clarity"
-          description="Data collection has started. Your configured limits and timers will appear here soon."
-          icon={<Clock className="w-8 h-8 text-google-blue" />}
-        />
-      </PageTransition>
-    );
-  }
-
   const handleAddAppLimit = () => {
-    if (!newLimitApp) return;
+    if (!newLimitApp || !(Number(newLimitHours)>0 && Number(newLimitHours)<=24)) return;
     setAppLimit(newLimitApp, parseFloat(newLimitHours) * 3600000);
     setShowAddAppModal(false);
     setNewLimitApp("");
@@ -133,10 +120,13 @@ export function TimersLimits() {
   };
 
   const handleAddWebLimit = () => {
-    if (!newWebDomain.trim()) return;
-    setWebLimit(newWebDomain.trim().toLowerCase(), parseFloat(newWebHours) * 3600000);
+    if (!(Number(newWebHours)>0 && Number(newWebHours)<=24)) return;
+    let domain
+    try { domain = new URL(newWebDomain.includes('://') ? newWebDomain : 'https://'+newWebDomain).hostname.replace(/^www\./,'') }
+    catch { return alert('Enter a website hostname.') }
+    setWebLimit(domain, parseFloat(newWebHours) * 3600000);
     setShowAddWebModal(false);
-    setNewWebDomain("youtube.com");
+    setNewWebDomain("");
     setNewWebHours("1");
   };
 
@@ -152,7 +142,7 @@ export function TimersLimits() {
   const allTrackedApps = [...trackedApps.values()];
 
   const availableApps = allTrackedApps.filter((a) => !appLimits[a.id]);
-  const todayApps = history[history.length - 1].apps;
+  const todayApps = history.at(-1)?.apps ?? [];
   const todayTabs = todayApps.flatMap((a) => a.tabs || []);
 
   return (
@@ -176,7 +166,7 @@ export function TimersLimits() {
             min="1" 
             step="0.5" 
             value={dailyGoalMs / (3600 * 1000)}
-            onChange={(e) => setDailyGoalMs(parseFloat(e.target.value || "0") * 3600 * 1000)}
+            onChange={(e) => setDailyGoalMs(Math.max(0.5,Math.min(24,Number(e.target.value))) * 3600000)}
             className="bg-bg border border-border rounded-xl p-2 text-xs font-bold text-text-main focus:outline-none focus:border-google-blue w-24"
           />
           <span className="text-xs font-semibold text-text-muted">hours per day</span>
@@ -312,7 +302,7 @@ export function TimersLimits() {
                 className="space-y-3"
               >
                 {Object.entries(webLimits).map(([domain, limitMs]) => {
-                  const spentMs = todayTabs.find((t) => t.url === domain)?.timeSpentMs ?? 0;
+                  const spentMs = todayTabs.filter(t=>t.url===domain).reduce((n,t)=>n+t.timeSpentMs,0);
                   const percent = Math.min(100, (spentMs / limitMs) * 100);
                   const isNearing = percent > 80;
 
@@ -325,14 +315,7 @@ export function TimersLimits() {
                       <div className="flex items-center justify-between mb-3">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-2xl bg-surface border border-border flex items-center justify-center overflow-hidden shrink-0">
-                            <img
-                              src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
-                              alt={domain}
-                              className="w-6 h-6 object-contain"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = 'none';
-                              }}
-                            />
+                            {domain[0]?.toUpperCase()}
                           </div>
                           <div>
                             <div className="text-sm font-bold text-text-main">
@@ -376,43 +359,7 @@ export function TimersLimits() {
         )}
       </div>
 
-      <div className="bg-surface border border-border rounded-2xl p-5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-text-main font-display mb-1">
-          Notification Behavior
-        </h3>
-        <p className="text-xs text-text-muted mb-4">
-          Configure notification behavior when limits are reached.
-        </p>
-
-        <div className="space-y-3">
-          <label className="flex items-center gap-3 p-3.5 rounded-xl border border-border hover:bg-surface-hover cursor-pointer transition-all">
-            <input
-              type="radio"
-              name="behavior"
-              className="text-google-blue bg-surface border-border"
-              checked={behavior === "soft"}
-              onChange={() => setBehavior("soft")}
-            />
-            <div>
-              <div className="text-xs font-bold text-text-main">Soft Prompt</div>
-              <div className="text-[11px] text-text-muted">Show a native notification asking to continue or close.</div>
-            </div>
-          </label>
-          <label className="flex items-center gap-3 p-3.5 rounded-xl border border-border hover:bg-surface-hover cursor-pointer transition-all">
-            <input
-              type="radio"
-              name="behavior"
-              className="text-google-blue bg-surface border-border"
-              checked={behavior === "strict"}
-              onChange={() => setBehavior("strict")}
-            />
-            <div>
-              <div className="text-xs font-bold text-text-main">Strict Block</div>
-              <div className="text-[11px] text-text-muted">Minimize the window aggressively until tomorrow.</div>
-            </div>
-          </label>
-        </div>
-      </div>
+      <p className="text-sm text-text-muted">Dayarc shows a reminder when you reach a limit. Apps and sites stay available.</p>
 
       {/* Modal: Add Desktop App Limit */}
       {showAddAppModal && (

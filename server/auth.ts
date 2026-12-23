@@ -4,18 +4,12 @@ import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { UserModel } from "./db.js";
+import { accounts } from "./store.js";
 
-// The .env JWT_SECRET is bundled into the installer, so it's identical
-// across every install of this app — anyone who extracts the packaged app
-// can read it. In a packaged build (CLARITY_USER_DATA_DIR is set by
-// electron/main.cjs), generate a random secret on first run and persist it
-// outside the app bundle, so each installation signs with a value that
-// never leaves that machine. Dev mode keeps using .env for convenience.
 function resolveJwtSecret(): string {
   const userDataDir = process.env.CLARITY_USER_DATA_DIR;
   if (!userDataDir) {
-    return process.env.JWT_SECRET || "dev-only-insecure-secret";
+    return process.env.JWT_SECRET || crypto.randomBytes(48).toString("hex");
   }
   const secretPath = path.join(userDataDir, ".jwt-secret");
   try {
@@ -56,9 +50,7 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
   try {
     const payload = jwt.verify(token, JWT_SECRET) as { userId: string };
     req.userId = payload.userId;
-    // Any authenticated request marks this user as the one currently using
-    // the app, which is what the OS activity tracker attributes time to.
-    setActiveUserId(payload.userId);
+
     next();
   } catch {
     return res.status(401).json({ error: "Invalid or expired session" });
@@ -128,13 +120,13 @@ authRouter.post("/register", async (req: Request, res: Response) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existing = await UserModel.findOne({ email: normalizedEmail });
+    const existing = await accounts.findOne({ email: normalizedEmail });
     if (existing) {
       return res.status(409).json({ error: "An account with this email already exists" });
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = await UserModel.create({
+    const user = await accounts.create({
       name: String(name).trim(),
       email: normalizedEmail,
       passwordHash,
@@ -161,7 +153,7 @@ authRouter.post("/login", async (req: Request, res: Response) => {
       return res.status(429).json({ error: "Too many failed attempts. Try again in a few minutes." });
     }
 
-    const user = await UserModel.findOne({ email: normalizedEmail });
+    const user = await accounts.findOne({ email: normalizedEmail });
     if (!user) {
       recordFailedLogin(normalizedEmail);
       return res.status(401).json({ error: "Invalid email or password" });
@@ -184,16 +176,17 @@ authRouter.post("/login", async (req: Request, res: Response) => {
 });
 
 authRouter.post("/logout", requireAuth, async (_req: AuthedRequest, res: Response) => {
-  setActiveUserId(null);
+  if (getActiveUserId() === _req.userId) setActiveUserId(null);
   res.json({ ok: true });
 });
 
 authRouter.get("/me", requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
-    const user = await UserModel.findById(req.userId);
+    const user = await accounts.findById(req.userId);
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
+    setActiveUserId(String(user._id));
     res.json({ user: serializeUser(user) });
   } catch (error: any) {
     console.error("Fetch profile error:", error);
@@ -204,7 +197,7 @@ authRouter.get("/me", requireAuth, async (req: AuthedRequest, res: Response) => 
 authRouter.patch("/profile", requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
     const { name, profession } = req.body || {};
-    const user = await UserModel.findById(req.userId);
+    const user = await accounts.findById(req.userId);
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
@@ -215,7 +208,8 @@ authRouter.patch("/profile", requireAuth, async (req: AuthedRequest, res: Respon
       user.profession = profession.trim();
     }
     user.onboarded = true;
-    await user.save();
+    await accounts.save(user);
+    setActiveUserId(String(user._id));
     res.json({ user: serializeUser(user) });
   } catch (error: any) {
     console.error("Update profile error:", error);

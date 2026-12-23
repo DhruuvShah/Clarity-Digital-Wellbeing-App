@@ -1,3 +1,4 @@
+import { useAuth } from '../contexts/AuthContext'
 import { useState, useEffect } from 'react';
 
 export interface DomainLimit {
@@ -6,8 +7,9 @@ export interface DomainLimit {
 }
 
 export function useAppLimits() {
+  const id = useAuth().user!.id
   const [appLimits, setAppLimits] = useState<Record<string, number>>(() => {
-    const saved = localStorage.getItem('clarity_app_limits');
+    const saved = localStorage.getItem(id+'-apps');
     if (saved) {
       try { return JSON.parse(saved); } catch {}
     }
@@ -15,7 +17,7 @@ export function useAppLimits() {
   });
 
   const [webLimits, setWebLimits] = useState<Record<string, number>>(() => {
-    const saved = localStorage.getItem('clarity_web_limits');
+    const saved = localStorage.getItem(id+'-web');
     if (saved) {
       try { return JSON.parse(saved); } catch {}
     }
@@ -23,14 +25,14 @@ export function useAppLimits() {
   });
 
   useEffect(() => {
-    localStorage.setItem('clarity_app_limits', JSON.stringify(appLimits));
+    localStorage.setItem(id+'-apps', JSON.stringify(appLimits));
     window.dispatchEvent(new CustomEvent('clarity_data_changed'));
-  }, [appLimits]);
+  }, [appLimits,id]);
 
   useEffect(() => {
-    localStorage.setItem('clarity_web_limits', JSON.stringify(webLimits));
+    localStorage.setItem(id+'-web', JSON.stringify(webLimits));
     window.dispatchEvent(new CustomEvent('clarity_data_changed'));
-  }, [webLimits]);
+  }, [webLimits,id]);
 
   const setAppLimit = (appId: string, limitMs: number | undefined) => {
     setAppLimits((prev) => {

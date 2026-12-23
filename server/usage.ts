@@ -1,18 +1,14 @@
 import { Router, type Response } from "express";
-import { DailyUsageModel } from "./db.js";
+import { dateKey as localDay, changeDay, clearUsage, historyFor } from "./store.js";
 import { requireAuth, type AuthedRequest } from "./auth.js";
 
 export const usageRouter = Router();
 
-const HISTORY_DAYS = 30;
+
 
 usageRouter.get("/history", requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
-    const docs = await DailyUsageModel.find({ userId: req.userId })
-      .sort({ fullDate: 1 })
-      .limit(HISTORY_DAYS)
-      .lean();
-
+    const docs = await historyFor(req.userId!);
     const history = docs.map((d: any) => ({
       date: d.date,
       fullDate: d.fullDate,
@@ -36,13 +32,13 @@ usageRouter.post("/feeling-log", requireAuth, async (req: AuthedRequest, res: Re
     // dateKey feeds directly into a Mongo query filter — validating its
     // exact shape (not just truthiness) keeps a crafted object payload
     // (e.g. { "$ne": null }) from being interpreted as a query operator.
-    if (typeof dateKey !== "string" || !DATE_KEY_RE.test(dateKey)) {
+    if (typeof dateKey !== "string" || !DATE_KEY_RE.test(dateKey) || localDay(new Date(dateKey+"T12:00:00")) !== dateKey || dateKey > localDay()) {
       return res.status(400).json({ error: "A valid dateKey (YYYY-MM-DD) is required" });
     }
     if (log !== undefined && (typeof log !== "string" || log.length > 2000)) {
       return res.status(400).json({ error: "log must be a string up to 2000 characters" });
     }
-    await DailyUsageModel.updateOne({ userId: req.userId, dateKey }, { $set: { feelingLog: log } });
+    await changeDay(req.userId!, dateKey, day => { day.feelingLog = log });
     res.json({ ok: true });
   } catch (error: any) {
     console.error("Save feeling log error:", error);
@@ -52,7 +48,7 @@ usageRouter.post("/feeling-log", requireAuth, async (req: AuthedRequest, res: Re
 
 usageRouter.delete("/reset", requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
-    await DailyUsageModel.deleteMany({ userId: req.userId });
+    await clearUsage(req.userId!);
     res.json({ ok: true });
   } catch (error: any) {
     console.error("Reset data error:", error);
@@ -64,7 +60,7 @@ usageRouter.delete("/reset", requireAuth, async (req: AuthedRequest, res: Respon
 // "site"), leaving desktop app screen time untouched.
 usageRouter.delete("/reset-web-activity", requireAuth, async (req: AuthedRequest, res: Response) => {
   try {
-    await DailyUsageModel.updateMany({ userId: req.userId }, { $set: { "apps.$[].tabs": [] } });
+    await clearUsage(req.userId!, true);
     res.json({ ok: true });
   } catch (error: any) {
     console.error("Reset web activity error:", error);

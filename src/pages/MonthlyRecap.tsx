@@ -62,24 +62,25 @@ function ShareButton({ onClick }: { onClick: () => void }) {
 }
 
 const CARDS = [
-  { id: 'highlights', label: 'Clarity Highlights' },
+  { id: 'highlights', label: 'Dayarc Highlights' },
   { id: 'score', label: 'Daily Average' },
   { id: 'activity', label: 'Focus Activity' },
-  { id: 'streak', label: 'Focus Streak' },
+  { id: 'streak', label: 'Days tracked' },
   { id: 'where', label: 'Where you Focus' },
   { id: 'breakdown', label: 'Device Breakdown' },
   { id: 'alerts', label: 'Areas to Improve' },
 ];
 
 export function MonthlyRecap() {
-  const { data: history } = useHistoricalData();
+  const { data } = useHistoricalData();
+  const history = data.filter(d=>d.totalTimeMs > 0);
   const [dailyGoalMs] = useDailyGoal();
   const isFreshInstall = history.length === 0 || history.every((h) => h.apps.length === 0);
 
   // Real aggregates derived from tracked history, replacing what used to
   // be hardcoded placeholder numbers throughout this page.
   const totalScreenTimeMs = history.reduce((sum, d) => sum + d.totalTimeMs, 0);
-  const uniqueAppCount = new Set(history.flatMap((d) => d.apps.map((a) => a.id))).size;
+  const uniqueAppCount = new Set(history.flatMap((d) => d.apps.filter(a=>a.timeSpentMs>0).map((a) => a.id))).size;
   const averageDailyMs = history.length > 0 ? totalScreenTimeMs / history.length : 0;
   const dailyStreak = history.length;
   const daysUnderGoal = history.filter((d) => d.totalTimeMs <= dailyGoalMs).length;
@@ -96,14 +97,11 @@ export function MonthlyRecap() {
   const topApp = topAppsList[0];
   const topAppPercent = topApp && totalScreenTimeMs > 0 ? Math.round((topApp.ms / totalScreenTimeMs) * 100) : 0;
 
-  // Time spent inside browser tabs is a subset of the owning browser app's
-  // own timeSpentMs (not a separate bucket), so "desktop" here means
-  // screen time outside any tracked browser tab.
-  const totalTabTimeMs = history.reduce(
-    (sum, d) => sum + d.apps.reduce((s, a) => s + (a.tabs?.reduce((ts, t) => ts + t.timeSpentMs, 0) || 0), 0),
-    0,
-  );
-  const browserSharePercent = totalScreenTimeMs > 0 ? Math.round((totalTabTimeMs / totalScreenTimeMs) * 100) : 0;
+  // Use one clock for both sides of this comparison.
+  const browserTimeMs = history.reduce((total,day)=>total+day.apps
+    .filter(a=>['chrome','msedge','firefox','brave','opera','vivaldi'].includes(a.id))
+    .reduce((sum,a)=>sum+a.timeSpentMs,0),0)
+  const browserSharePercent = totalScreenTimeMs > 0 ? Math.min(100, Math.round((browserTimeMs / totalScreenTimeMs) * 100)) : 0;
   const desktopSharePercent = totalScreenTimeMs > 0 ? 100 - browserSharePercent : 0;
 
   const [activeTab, setActiveTab] = useState<'usage' | 'profile' | 'trends'>('usage');
@@ -149,7 +147,7 @@ export function MonthlyRecap() {
     pdf.setTextColor('#ffffff');
     pdf.setFontSize(16);
     pdf.setFont('helvetica', 'bold');
-    pdf.text('Clarity — Monthly Focus Report', 12, 14);
+    pdf.text('Dayarc — 30-day Focus Report', 12, 14);
     pdf.setFontSize(9);
     pdf.setFont('helvetica', 'normal');
     pdf.text(reportMonth, w - 12, 14, { align: 'right' });
@@ -157,13 +155,13 @@ export function MonthlyRecap() {
     // Subtitle line
     pdf.setFontSize(8);
     pdf.setTextColor(textMuted);
-    pdf.text(`Generated ${reportDate} • 100% Local & Private`, 12, 30);
+    pdf.text(`Generated ${reportDate} • Dayarc`, 12, 30);
 
     // Section 1: Highlights row
     const highlightY = 38;
     const highlights = [
       { label: 'TOP APP', value: topApp ? topApp.name : '—', sub: topApp ? `${topAppPercent}% of tracked time` : 'No data yet', color: blue },
-      { label: 'DAILY STREAK', value: `${dailyStreak} ${dailyStreak === 1 ? 'Day' : 'Days'}`, sub: 'Days tracked', color: green },
+      { label: 'TRACKED DAYS', value: `${dailyStreak} ${dailyStreak === 1 ? 'Day' : 'Days'}`, sub: 'Days tracked', color: green },
       { label: 'TOTAL SCREEN TIME', value: formatDuration(totalScreenTimeMs), sub: 'All tracked days', color: blue },
       { label: 'AVERAGE DAILY', value: formatDuration(averageDailyMs), sub: 'Per tracked day', color: green },
       { label: 'APPS USED', value: String(uniqueAppCount), sub: 'Unique applications', color: blue },
@@ -294,7 +292,7 @@ export function MonthlyRecap() {
     pdf.setFontSize(7);
     pdf.setFont('helvetica', 'normal');
     pdf.setTextColor(textMuted);
-    pdf.text('Clarity — Desktop Digital Wellbeing • All data stored locally on your device', w / 2, h - 8, { align: 'center' });
+    pdf.text('Dayarc — Desktop Digital Wellbeing • Last 30 days', w / 2, h - 8, { align: 'center' });
 
     return pdf;
   };
@@ -317,7 +315,7 @@ export function MonthlyRecap() {
   const handleDownloadPdf = () => {
     try {
       const pdf = generatePdfReport();
-      pdf.save(`clarity-focus-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+      pdf.save(`dayarc-focus-report-${new Date().toISOString().slice(0, 10)}.pdf`);
       showToast('PDF Downloaded!');
       setShowPdfModal(false);
     } catch (err) {
@@ -357,7 +355,7 @@ export function MonthlyRecap() {
         cacheBust: true,
       });
       const link = document.createElement('a');
-      link.download = `clarity-recap-slide-${currentSlide + 1}.png`;
+      link.download = `dayarc-recap-slide-${currentSlide + 1}.png`;
       link.href = dataUrl;
       link.click();
     } catch {
@@ -457,9 +455,9 @@ export function MonthlyRecap() {
       <div key="0" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col items-center">
         <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
           <div className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-google-blue" /><span>MONTHLY HIGHLIGHTS</span></div>
-          <span>Clarity.app</span>
+          <span>Dayarc</span>
         </div>
-        <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8 text-center">Clarity Highlights</h2>
+        <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8 text-center">Dayarc Highlights</h2>
         <div className="grid grid-cols-2 gap-4 w-full max-w-md">
           <div className="bg-[#27272a] rounded-3xl p-6 text-center border border-zinc-700/50"><div className="text-4xl md:text-5xl font-display font-bold text-white mb-2">{formatDuration(totalScreenTimeMs)}</div><div className="text-xs font-bold tracking-widest text-zinc-400 uppercase">Total Screen Time</div></div>
           <div className="bg-[#27272a] rounded-3xl p-6 text-center border border-zinc-700/50"><div className="text-4xl md:text-5xl font-display font-bold text-white mb-2">{uniqueAppCount}</div><div className="text-xs font-bold tracking-widest text-zinc-400 uppercase">Apps Used</div></div>
@@ -468,7 +466,7 @@ export function MonthlyRecap() {
       <div key="1" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col justify-between items-center text-center">
         <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
           <div className="flex items-center gap-2"><Award className="w-4 h-4 text-google-blue" /><span>DAILY AVERAGE</span></div>
-          <span>Clarity.app</span>
+          <span>Dayarc</span>
         </div>
         <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8">Your average day</h2>
         <div className="bg-[#27272a] rounded-3xl p-10 relative z-10 w-full max-w-md border border-zinc-700/50">
@@ -480,7 +478,7 @@ export function MonthlyRecap() {
       <div key="2" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col items-center">
         <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
           <div className="flex items-center gap-2"><CalendarDays className="w-4 h-4 text-google-blue" /><span>FOCUS ACTIVITY</span></div>
-          <span>Clarity.app</span>
+          <span>Dayarc</span>
         </div>
         <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8 text-center">Your Focus Activity</h2>
         <div className="bg-[#27272a] rounded-3xl p-8 relative z-10 w-full border border-zinc-700/50">
@@ -513,9 +511,9 @@ export function MonthlyRecap() {
       <div key="3" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col justify-between items-center text-center">
         <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
           <div className="flex items-center gap-2"><Flame className="w-4 h-4 text-google-yellow" /><span>FOCUS STREAK</span></div>
-          <span>Clarity.app</span>
+          <span>Dayarc</span>
         </div>
-        <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8">Focus Streak</h2>
+        <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8">Days tracked</h2>
         <div className="bg-[#27272a] rounded-3xl p-10 relative z-10 w-full max-w-md border border-zinc-700/50">
           <div className="text-7xl font-display font-bold text-google-yellow mb-2">{dailyStreak}</div>
           <div className="text-sm font-bold tracking-widest text-zinc-400 uppercase">Days Tracked</div>
@@ -524,7 +522,7 @@ export function MonthlyRecap() {
       <div key="4" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col items-center">
         <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
           <div className="flex items-center gap-2"><Code className="w-4 h-4 text-google-blue" /><span>CATEGORY BREAKDOWN</span></div>
-          <span>Clarity.app</span>
+          <span>Dayarc</span>
         </div>
         <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8 text-center">Where you Focus</h2>
         <div className="bg-[#27272a] rounded-3xl p-8 relative z-10 w-full max-w-md space-y-6 border border-zinc-700/50">
@@ -550,7 +548,7 @@ export function MonthlyRecap() {
       <div key="5" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col items-center">
         <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
           <div className="flex items-center gap-2"><Smartphone className="w-4 h-4 text-google-green" /><span>DEVICE BREAKDOWN</span></div>
-          <span>Clarity.app</span>
+          <span>Dayarc</span>
         </div>
         <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8 text-center">Device Breakdown</h2>
         <div className="bg-[#27272a] rounded-3xl p-8 relative z-10 w-full max-w-md space-y-6 border border-zinc-700/50">
@@ -569,7 +567,7 @@ export function MonthlyRecap() {
       <div key="6" className="bg-[#18181b] border border-zinc-800 rounded-[2.5rem] p-8 md:p-12 shadow-2xl relative overflow-hidden text-white flex flex-col items-center text-center">
         <div className="w-full flex items-center justify-between opacity-70 text-xs font-bold tracking-wider mb-6">
           <div className="flex items-center gap-2"><AlertCircle className="w-4 h-4 text-google-red" /><span>GROWTH AREAS</span></div>
-          <span>Clarity.app</span>
+          <span>Dayarc</span>
         </div>
         <h2 className="text-3xl md:text-5xl font-bold font-display text-white mb-8 text-center">Areas to Improve</h2>
         <div className="bg-[#27272a] rounded-3xl p-8 relative z-10 w-full max-w-md space-y-6 border border-zinc-700/50">
@@ -606,8 +604,8 @@ export function MonthlyRecap() {
     return (
       <PageTransition className="p-6 md:p-8 max-w-5xl mx-auto flex items-center justify-center min-h-[80vh]">
         <EmptyState 
-          title="Welcome to Clarity"
-          description="Data collection has started. Your monthly recap and trends will appear here soon."
+          title="Welcome to Dayarc"
+          description="Data collection has started. Your 30-day review and trends will appear here soon."
           icon={<CalendarDays className="w-8 h-8 text-google-blue" />}
         />
       </PageTransition>
@@ -630,17 +628,6 @@ export function MonthlyRecap() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-primary tracking-tight font-display">Insights</h1>
-            {isFreshInstall && (
-              <div className="mt-3 bg-surface border border-border rounded-2xl p-4 shadow-xs flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-google-blue/10 border border-google-blue/20 flex items-center justify-center text-google-blue shrink-0">
-                  <CalendarDays className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-text-main font-display">Fresh Installation State</h4>
-                  <p className="text-[11px] text-text-muted mt-0.5">No monthly telemetry recorded yet. Live insights, streaks, and device breakdowns will aggregate as you use desktop apps.</p>
-                </div>
-              </div>
-            )}
             <div className="flex items-center gap-6 mt-4 border-b border-border">
               <button
                 className={cn(
@@ -702,12 +689,12 @@ export function MonthlyRecap() {
             <div className="col-span-1 md:col-span-2 bg-surface border border-border rounded-3xl p-8 shadow-xs flex flex-col justify-between group">
               <h2 className="text-xl font-bold text-text-main mb-8 flex items-center gap-2 font-display">
                 <Zap className="w-5 h-5 text-google-yellow" />
-                Clarity Highlights
+                Dayarc Highlights
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 relative z-10">
                 <div className="flex flex-col">
                   <div className="text-4xl font-display text-text-main mb-1 font-bold">{dailyStreak} {dailyStreak === 1 ? 'Day' : 'Days'}</div>
-                  <div className="text-xs font-bold tracking-widest text-text-muted uppercase">Daily Streak</div>
+                  <div className="text-xs font-bold tracking-widest text-text-muted uppercase">Days tracked</div>
                 </div>
                 <div className="flex flex-col border-l border-border pl-6">
                   <div className="text-4xl font-display text-text-main mb-1 font-bold">{formatDuration(totalScreenTimeMs)}</div>
@@ -891,7 +878,7 @@ export function MonthlyRecap() {
                 <p className="text-sm text-text-muted leading-relaxed">
                   {topApp
                     ? `${topApp.name} is your most-used app, accounting for ${topAppPercent}% of your ${formatDuration(totalScreenTimeMs)} total tracked screen time across ${uniqueAppCount} unique apps over ${dailyStreak} tracked day${dailyStreak === 1 ? '' : 's'}.`
-                    : 'Once Clarity has tracked some activity, a summary of your usage will show up here.'}
+                    : 'Once Dayarc has tracked some activity, a summary of your usage will show up here.'}
                 </p>
               </div>
               <div className="w-24 h-24 rounded-2xl bg-google-blue/10 border border-google-blue/20 flex items-center justify-center shrink-0">
@@ -929,7 +916,7 @@ export function MonthlyRecap() {
                   <p className="text-sm text-text-muted leading-relaxed">
                     {topApp
                       ? `${topApp.name} accounts for ${formatDuration(topApp.ms)} (${topAppPercent}%) of your tracked screen time across ${dailyStreak} tracked day${dailyStreak === 1 ? '' : 's'}.`
-                      : 'Once Clarity has tracked some activity, your most-used app will show up here.'}
+                      : 'Once Dayarc has tracked some activity, your most-used app will show up here.'}
                   </p>
                 </div>
               </div>

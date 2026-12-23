@@ -1,23 +1,9 @@
-# Clarity Web Activity Tracker (browser extension)
+# Dayarc for Chrome and Edge
 
-Reports per-domain data usage (bytes transferred) to the local Clarity desktop app, so the Web Activity page can show real browsing data instead of just active-window time.
+Extract Dayarc-Extension.zip to a permanent folder. Open chrome://extensions or edge://extensions, turn on Developer mode and select Load unpacked. Choose the folder containing manifest.json. Remove or disable the old Clarity extension.
 
-## How it works
+Open Dayarc on Windows, sign in and select Sync now in the popup. Connected means the desktop session is ready. Activity is sampled only after connection. Keep Dayarc running or minimized. Repeat Load unpacked or use Reload after replacing the extension files.
 
-- Watches completed network requests (`chrome.webRequest.onCompleted`) and sums the `Content-Length` of each response, grouped by domain.
-- Every ~1 minute, sends the accumulated per-domain byte counts to Clarity's local server (auto-discovered on `127.0.0.1`, ports 3000–3010).
-- Data is attributed to whichever account is currently signed into the Clarity desktop app — the extension has no login of its own.
-- If the Clarity app isn't running, the extension just buffers locally (`chrome.storage.session`) and retries next minute; nothing is lost as long as the browser session stays open.
+Dayarc measures active HTTP(S) website time and estimates uncached response sizes from Content-Length. It ignores private windows, internal pages and the local companion. Background tabs can download data. Hostnames (without www), local dates, totals and report identifiers go to the local companion on 127.0.0.1 ports 3000–3010. No page contents, titles or full URLs are sent. Pending reports survive a worker restart within the browser session. Closing the browser can discard unsent samples.
 
-## Install (unpacked, for now — not published to the Chrome/Edge store)
-
-1. Open `chrome://extensions` (or `edge://extensions`).
-2. Turn on **Developer mode** (top-right toggle).
-3. Click **Load unpacked**.
-4. Select this `browser-extension` folder.
-5. Make sure Clarity is running and you're signed in — the extension's popup icon will show a green dot once it finds the app.
-
-## Known limitations
-
-- Requests without a `Content-Length` header (chunked transfers, most streaming audio/video, WebSockets) aren't counted — the browser doesn't expose actual bytes-on-the-wire to extensions for those, only declared header sizes.
-- Only tracks while the browser itself is open; it doesn't track other browsers you haven't installed it in.
+The tabs, idle, storage, alarms, webRequest and HTTP(S) host permissions support those measurements and delivery. This unpacked extension does not update via the desktop installer.

@@ -17,7 +17,7 @@ const containerVariants = staggerContainer(0.08);
 const itemVariants = fadeUpItem(12, 0.25);
 
 export function WebActivity() {
-  const { data: history, loading } = useHistoricalData();
+  const { data: history, loading, error } = useHistoricalData();
   const { webLimits } = useAppLimits();
   const [selectedApp, setSelectedApp] = useState<AppUsage | null>(null);
   const [isClearing, setIsClearing] = useState(false);
@@ -45,21 +45,11 @@ export function WebActivity() {
     );
   }
 
-  if (history.length === 0) {
-    return (
-      <PageTransition className="p-6 md:p-8 max-w-5xl mx-auto flex items-center justify-center min-h-[80vh]">
-        <EmptyState 
-          title="Welcome to Clarity"
-          description="Data collection has started. Your web activity insights will appear here soon."
-          icon={<Globe className="w-8 h-8 text-google-blue" />}
-        />
-      </PageTransition>
-    );
-  }
+  if (error) return <div className="p-8" role="alert">Cannot load website activity. Retrying…</div>
 
   const todayData = history.length > 0 ? history[history.length - 1] : { apps: [] };
   const browsers = todayData.apps.filter((a) => a.tabs && a.tabs.length > 0);
-  const allTabs = browsers.flatMap((b) => b.tabs || []);
+  const allTabs = browsers.flatMap((b) => (b.tabs || []).map(tab => ({...tab,browser:b})));
   const sortedTabs = [...allTabs].sort((a, b) => b.timeSpentMs - a.timeSpentMs);
   const totalWebTime = allTabs.reduce((acc, tab) => acc + tab.timeSpentMs, 0);
 
@@ -71,13 +61,13 @@ export function WebActivity() {
             Web Activity
           </h2>
           <p className="text-text-muted mt-1 font-medium text-xs">
-            Detailed breakdown of your browser usage and active domains.
+            Focused time by website. Download sizes are estimates.
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <div className="flex items-center gap-2 px-3.5 py-1.5 bg-google-green/10 text-google-green rounded-full border border-google-green/20 text-xs font-bold uppercase tracking-wider">
             <ShieldCheck className="w-4 h-4" />
-            100% Local & Private
+            Today
           </div>
           <button
             onClick={handleClearWebActivity}
@@ -91,13 +81,13 @@ export function WebActivity() {
         </div>
       </header>
 
-      <NetworkUsagePieChart apps={todayData.apps} />
+
 
       {allTabs.length === 0 && (
         <div className="py-8">
           <EmptyState 
-            title="No web domain telemetry"
-            description="Use the app for a while and then your data will get generated. Currently no data."
+            title="No website activity yet"
+            description="Open the Dayarc extension in Chrome or Edge, then spend a minute on a website."
             icon={<Globe className="w-8 h-8 text-google-blue" />}
           />
         </div>
@@ -152,7 +142,7 @@ export function WebActivity() {
           <div className="flex items-center gap-2">
             <Globe className="w-4 h-4 text-google-blue" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-text-main font-display">
-              Most Visited Sites
+              Time by website
             </h3>
           </div>
           <span className="text-xs text-text-muted font-medium">
@@ -163,7 +153,7 @@ export function WebActivity() {
         <div className="space-y-2">
           {sortedTabs.map((tab, i) => {
             const domainLimit = webLimits[tab.url];
-            const percent = domainLimit ? Math.min(100, (tab.timeSpentMs / domainLimit) * 100) : (tab.timeSpentMs / totalWebTime) * 100;
+            const percent = domainLimit ? Math.min(100, (tab.timeSpentMs / domainLimit) * 100) : (tab.timeSpentMs / Math.max(1,totalWebTime)) * 100;
             const isExceeded = domainLimit && tab.timeSpentMs > domainLimit;
 
             return (
@@ -173,7 +163,7 @@ export function WebActivity() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.2, delay: i * 0.04 }}
                 onClick={() => {
-                  const app = todayData.apps.find((entry) => entry.tabs?.some((browserTab) => browserTab.url === tab.url));
+                  const app = tab.browser;
                   if (app) {
                     setSelectedApp({ ...app, tabs: [tab] });
                   }
@@ -182,7 +172,7 @@ export function WebActivity() {
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <AppIcon src={tab.iconUrl || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(tab.url)}&sz=64`} name={tab.name} size="md" />
+                    <AppIcon src="" name={tab.name} size="md" />
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-text-main">{tab.name}</span>
@@ -192,13 +182,13 @@ export function WebActivity() {
                           </span>
                         )}
                       </div>
-                      <span className="text-xs text-text-muted font-mono">{tab.url}</span>
+                      <span className="text-xs text-text-muted font-mono">{tab.browser.name}</span>
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="text-sm font-bold text-text-main">{formatDuration(tab.timeSpentMs)}</div>
                     {tab.dataUsageBytes ? (
-                      <div className="text-xs text-google-blue font-bold">{formatDataSize(tab.dataUsageBytes)} used</div>
+                      <div className="text-xs text-google-blue font-bold">{formatDataSize(tab.dataUsageBytes)} estimated</div>
                     ) : (
                       <div className="text-xs text-text-muted font-medium">No data usage yet</div>
                     )}
@@ -218,6 +208,7 @@ export function WebActivity() {
       </motion.div>
       </>
       )}
+      <NetworkUsagePieChart apps={todayData.apps} />
       {selectedApp && (
         <AppDetailModal
           app={selectedApp}

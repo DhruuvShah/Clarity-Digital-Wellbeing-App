@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Mail, Lock, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
-import { GeminiSparkIcon } from '../components/GeminiSparkIcon';
+import { Horizon } from '../components/Horizon';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Login() {
@@ -28,18 +28,18 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-bg p-4">
+    <div className="entry">
+      <div className="cover"><Horizon/><div className="brand"><img width="44" alt="" src="/Favicon.svg"/>Dayarc</div>
+        <div className="intro">Your day,<br/>in focus.</div></div>
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         className="bg-surface border border-border rounded-3xl p-8 max-w-md w-full shadow-2xl text-text-main"
       >
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-google-blue/10 border border-google-blue/20 flex items-center justify-center text-google-blue mb-4">
-            <GeminiSparkIcon className="w-8 h-8" />
-          </div>
+
           <h1 className="text-2xl font-bold font-display text-text-main tracking-tight">Welcome back</h1>
-          <p className="text-xs text-text-muted mt-1 font-medium">Sign in to your Clarity account.</p>
+          <p className="text-xs text-text-muted mt-1 font-medium">Sign in to your Dayarc profile.</p>
         </div>
 
         {error && (
@@ -93,7 +93,7 @@ export function Login() {
 
         <div className="mt-6 p-3 bg-bg border border-border rounded-xl flex items-center gap-2.5 text-text-muted text-xs font-medium">
           <ShieldCheck className="w-4 h-4 text-google-green shrink-0" />
-          <span>Your data is stored securely under your account.</span>
+          <span>New to this PC? Create a profile to start tracking.</span>
         </div>
 
         <p className="text-center text-xs text-text-muted font-medium mt-6">

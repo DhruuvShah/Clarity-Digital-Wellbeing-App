@@ -7,3 +7,6 @@ coverage/
 .env*
 public/Clarity-Setup.exe
 
+
+release/
+.dayarc/
