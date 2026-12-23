@@ -1,3 +1,5 @@
+import { motion, useReducedMotion } from 'motion/react'
+import { Lens } from '../components/Lens'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { getHistoricalData } from '../lib/db'
@@ -52,6 +54,8 @@ export function Reminders() {
 
 export function BedtimeFocus() {
   const id = useAuth().user!.id
+  const reduced = useReducedMotion()
+  const options = [15,25,45,60]
   const [duration,choose] = useState(25)
   const [until,setUntil] = useState(Number(localStorage.getItem(id+'-focus')))
   const [now,setNow] = useState(Date.now())
@@ -68,7 +72,14 @@ export function BedtimeFocus() {
       <p>{active?'Focus remaining':'Focus session'}</p>
       <strong>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</strong>
       <div className="flex gap-2 mt-4 text-text-main">
-        {!active && [15,25,45,60].map(m=><button key={m} onClick={()=>choose(m)} className="chip" style={{background:m===duration?'var(--surface)':'var(--bg)',opacity:m===duration?1:.8}}>{m} min</button>)}
+        {!active && <div className="durations" role="group" aria-label="Focus duration">
+          <motion.span className="duration-selector" initial={false}
+            animate={{x:(options.indexOf(duration)*100)+'%'}}
+            transition={reduced ? {duration:0} : {type:'spring',stiffness:445,damping:32}}>
+            <Lens/>
+          </motion.span>
+          {options.map(m=><button key={m} aria-pressed={m===duration} onClick={()=>choose(m)}>{m} min</button>)}
+        </div>}
         <button className="chip" onClick={()=>{
           const end = active?0:Date.now()+duration*60000
           setNow(Date.now()); setUntil(end); localStorage.setItem(id+'-focus',String(end))

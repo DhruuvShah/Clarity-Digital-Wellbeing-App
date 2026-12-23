@@ -1,15 +1,19 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Dayarc</title>
-<style>
+<link rel="stylesheet" href="glass.css"><style>
 body{width:304px;margin:0;padding:22px;background:radial-gradient(ellipse at top right,#396963,transparent 72%),#102932;color:#f8fffb;font:14px "SF Pro Text","Segoe UI",sans-serif}
 header,footer{display:flex;align-items:center;gap:10px}header{font-size:19px;font-weight:600;letter-spacing:-.5px}
 section{background:#ffffff0e;border:1px solid #ffffff26;border-radius:20px;padding:18px;margin:20px 0 14px;box-shadow:inset 0 1px #ffffff16}
 strong{display:block;font-size:19px;overflow-wrap:anywhere;margin:6px 0 15px}small,p{color:#c3d7d5;font-size:12px;line-height:1.55}p{margin:16px 0 0}
 #status{color:#ffd397}#status.live{color:#90f6d6}
 button{margin-left:auto;background:#a7f4dd;color:#112d31;border:0;border-radius:24px;font:600 13px "Segoe UI",sans-serif;padding:9px 15px;cursor:pointer;transition:transform .2s}button:hover{transform:translateY(-2px)}button:disabled{opacity:.6}
+button{position:relative;--lens-fill:radial-gradient(ellipse at 25% 10%,#e0fff4,transparent 49%),linear-gradient(125deg,#61d7bd,#adf0d7 55%,#66c9be)}
+.label{position:relative}
+button:active{transform:scale(.95)}
+@media(prefers-reduced-motion:reduce){button,button:hover,button:active{transform:none;transition:none}}
 </style></head><body>
 <header><img src="icons/icon48.png" width="34" alt="">Dayarc</header>
 <section><small>Active website</small><strong id="site">Checking…</strong><span id="status" role="status">Connecting</span></section>
-<footer><small id="sync"></small><button>Sync now</button></footer>
+<footer><small id="sync"></small><button><span aria-hidden="true" class="lens"><span class="lens-fill"></span></span><span class="label">Sync now</span></button></footer>
 <p>Measures focused website time and estimates downloads from response sizes. Sends daily hostname totals to Dayarc.</p>
-<script src="popup.js"></script></body></html>
+<script type="module" src="popup.js"></script></body></html>

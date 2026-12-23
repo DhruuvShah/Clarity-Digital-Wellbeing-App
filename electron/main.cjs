@@ -29,6 +29,9 @@ function summarizeUpdateError(err) {
   if (/\b404\b/.test(raw)) {
     return 'No published release found yet.';
   }
+  if (err?.code === 'ERR_UPDATER_NO_PUBLISHED_VERSIONS' || /no published versions|no published releases/i.test(raw)) {
+    return 'No published release found yet.';
+  }
   const firstLine = raw.split('\n')[0].trim();
   return firstLine.length > 120 ? `${firstLine.slice(0, 117)}...` : firstLine;
 }
@@ -56,7 +59,8 @@ function setupAutoUpdater() {
 
   const { autoUpdater } = require('electron-updater');
   let ready = null;
-  autoUpdater.on('update-downloaded', info => { ready = info.version });
+  let checking = null;
+  autoUpdater.disableWebInstaller = true;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = false;
 
@@ -66,20 +70,27 @@ function setupAutoUpdater() {
   autoUpdater.on('download-progress', (progress) =>
     sendUpdateStatus({ state: 'downloading', percent: Math.round(progress.percent) })
   );
-  autoUpdater.on('update-downloaded', (info) => sendUpdateStatus({ state: 'downloaded', version: info.version }));
+  autoUpdater.on('update-downloaded', (info) => {
+    ready = info.version;
+    sendUpdateStatus({ state: 'downloaded', version: ready });
+  });
   autoUpdater.on('error', (err) => {
+    ready = null;
     console.error('[AutoUpdater] Error:', err);
     sendUpdateStatus({ state: 'error', message: summarizeUpdateError(err) });
   });
 
   ipcMain.handle('update:check', async () => {
-    if (ready) return sendUpdateStatus({state:"downloaded", version:ready});
-    try {
-      await autoUpdater.checkForUpdates();
-    } catch (err) {
-      console.error('[AutoUpdater] checkForUpdates failed:', err);
-      sendUpdateStatus({ state: 'error', message: summarizeUpdateError(err) });
+    if (ready) return sendUpdateStatus({ state: 'downloaded', version: ready });
+    // The check resolves before the download. Observe both promises so a
+    // network failure during download is handled and the button can retry.
+    if (!checking) {
+      checking = autoUpdater.checkForUpdates()
+        .then(result => result?.downloadPromise)
+        .catch(err => sendUpdateStatus({ state: 'error', message: summarizeUpdateError(err) }))
+        .finally(() => { checking = null });
     }
+    return checking;
   });
 
   ipcMain.handle('update:install', () => {

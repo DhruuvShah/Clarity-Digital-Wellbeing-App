@@ -1,3 +1,4 @@
+import { Lens } from '../components/Lens'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { format, subDays, isSameDay } from 'date-fns'
@@ -63,7 +64,7 @@ export function Dashboard() {
       <div className="relative">
         <p>Screen time</p><strong>{formatDuration(total)}</strong>
         <div className="meter"><i style={{width:Math.min(100,total/goal*100)+'%'}}/></div>
-        <Link to="/timers">{formatDuration(Math.abs(goal-total))} {total>goal?'over':'left of'} your {formatDuration(goal)} goal <ArrowUpRight size={14}/></Link>
+        <Link className="hero-goal" to="/timers"><Lens strength={17}><Horizon/></Lens><span>{formatDuration(Math.abs(goal-total))} {total>goal?'over':'left of'} your {formatDuration(goal)} goal</span> <ArrowUpRight size={14}/></Link>
       </div>
     </section>
     <div className="summary">

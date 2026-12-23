@@ -1,3 +1,4 @@
+import { Lens } from '../components/Lens'
 import { useState, useRef, useEffect } from 'react';
 import { PageTransition } from '../components/PageTransition';
 import { formatDuration } from '../lib/data';
@@ -95,6 +96,8 @@ export function TimersLimits() {
   const [showAddWebModal, setShowAddWebModal] = useState(false);
   
   const [dailyGoalMs, setDailyGoalMs] = useDailyGoal();
+  const hours = dailyGoalMs / 3600000
+  const progress = (hours - 0.5) / 23.5
   
   const [newLimitApp, setNewLimitApp] = useState("");
   const [newLimitHours, setNewLimitHours] = useState("1");
@@ -162,14 +165,21 @@ export function TimersLimits() {
         </h3>
         <div className="flex items-center gap-3">
           <input 
-            type="number" 
-            min="1" 
+            type="number" aria-label="Daily goal in hours"
+            min="0.5" max="24"
             step="0.5" 
             value={dailyGoalMs / (3600 * 1000)}
             onChange={(e) => setDailyGoalMs(Math.max(0.5,Math.min(24,Number(e.target.value))) * 3600000)}
             className="bg-bg border border-border rounded-xl p-2 text-xs font-bold text-text-main focus:outline-none focus:border-google-blue w-24"
           />
           <span className="text-xs font-semibold text-text-muted">hours per day</span>
+          <div className="goal-slider" style={{'--pct': progress*100+'%'} as React.CSSProperties}>
+            <div className="goal-track"/>
+            <span className="goal-handle"><Lens strength={8}/></span>
+            <input type="range" min="0.5" max="24" step="0.5" value={hours}
+              aria-label="Adjust daily goal" aria-valuetext={hours+' hours'}
+              onChange={e=>setDailyGoalMs(Number(e.target.value)*3600000)}/>
+          </div>
         </div>
       </div>
 

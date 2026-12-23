@@ -1,4 +1,6 @@
-import { NavLink } from 'react-router-dom';
+import { Lens } from './Lens'
+import { motion, useReducedMotion } from 'motion/react'
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Clock,
@@ -73,10 +75,18 @@ export function Sidebar({ isOpen, toggleSidebar }: { isOpen: boolean; toggleSide
     { path: '/profile', label: 'Profile', icon: User },
   ] as const;
 
+  const { pathname } = useLocation()
+  const reduced = useReducedMotion()
+  const selected = items.findIndex(item => item.path === pathname)
   return <aside className={'rail glass '+(isOpen?'':'compact')}>
     <div className="brand"><img src="/Favicon.svg" width="35" alt=""/>{isOpen && 'Dayarc'}</div>
     <button onClick={toggleSidebar} title="Toggle sidebar"><PanelLeft size={17}/>{isOpen && 'Collapse'}</button>
-    <nav>{items.map(({path,label,icon:Icon})=>
+    <nav>
+      {selected >= 0 && <motion.div className="nav-selector" initial={false}
+        animate={{y:selected*44}} transition={reduced ? {duration:0} : {type:'spring',stiffness:460,damping:34}}>
+        <Lens radius={14}/>
+      </motion.div>}
+      {items.map(({path,label,icon:Icon})=>
       <NavLink key={path} end to={path} title={label}><Icon size={18}/>{isOpen && label}</NavLink>)}</nav>
     <div className="mt-auto"/>
     {window.clarityUpdater && <button title={updateState==='error'?updateError || 'Retry':updateLabel[updateState]}

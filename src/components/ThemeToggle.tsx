@@ -1,3 +1,4 @@
+import { Lens } from './Lens'
 import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { cn } from '../lib/utils';
@@ -36,6 +37,7 @@ export function ThemeToggle({ className, showLabel }: { className?: string; show
   return (
     <button
       onClick={toggleTheme}
+      aria-label="Dark mode" role="switch" aria-checked={isDark}
       className={cn(
         'flex items-center justify-center transition-all duration-200 text-text-muted hover:text-text-main hover:bg-surface-hover cursor-pointer border border-border select-none',
         className || 'w-9 h-9 rounded-xl',
@@ -49,9 +51,12 @@ export function ThemeToggle({ className, showLabel }: { className?: string; show
       )}
       {showLabel && (
         <span className="text-xs font-semibold text-text-main">
-          {isDark ? "Light Mode" : "Dark Mode"}
+          Dark mode
         </span>
       )}
+      {showLabel && <span className="theme-track" aria-hidden="true">
+        <span className="theme-handle"><Lens strength={9}/></span>
+      </span>}
     </button>
   );
 }

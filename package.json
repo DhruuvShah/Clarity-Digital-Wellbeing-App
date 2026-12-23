@@ -1,7 +1,7 @@
 {
   "name": "dayarc",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Dayarc for Windows • Screen time and focus",
   "author": "Dayarc",
   "type": "module",
@@ -65,7 +65,7 @@
     "publish": {
       "provider": "github",
       "owner": "DhruuvShah",
-      "repo": "Dayarc-Releases"
+      "repo": "Clarity-Digital-Wellbeing-App"
     },
     "files": [
       "dist/**/*",

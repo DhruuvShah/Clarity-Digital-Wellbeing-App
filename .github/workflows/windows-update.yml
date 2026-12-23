@@ -1,0 +1,42 @@
+name: Windows update and restart
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build and install an older test client
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { throw 'npm ci failed' }
+          npm version 1.2.0 --no-git-tag-version --allow-same-version
+          if ($LASTEXITCODE) { throw 'Cannot set baseline version' }
+          npm run build:exe
+          if ($LASTEXITCODE) { throw 'Baseline package failed' }
+          $installer = Start-Process -FilePath "$PWD\release\Dayarc-Setup.exe" -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          if ($installer.ExitCode) { throw "NSIS returned $($installer.ExitCode)" }
+          npm install --prefix "$env:RUNNER_TEMP\driver" --no-audit --no-fund playwright-core@1.62.1
+      - name: Download from GitHub and restart the installed app
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          $env:NODE_PATH = "$env:RUNNER_TEMP\driver\node_modules"
+          node tests/windows-upgrade.cjs

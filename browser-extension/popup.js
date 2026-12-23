@@ -1,3 +1,5 @@
+import { mountGlass } from './glass.js'
+mountGlass(document.querySelector('.lens-fill'))
 const button = document.querySelector('button')
 async function refresh() {
   button.disabled = true
