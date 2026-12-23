@@ -54,6 +54,10 @@ async function upgrade() {
   }
   await page.locator('form button[type=submit]').click()
   await page.getByText('Launch Dayarc', {exact:true}).click()
+  // Wait for onboarding and the first dashboard effects, then commit the
+  // daily goal through the installed Dayarc UI before taking the baseline.
+  await page.locator('.hero-goal').click()
+  await page.getByLabel('Daily goal in hours').fill('4')
   const token = await page.evaluate(()=>localStorage.getItem('clarity_auth_token'))
   assert(token)
   const auth = {Authorization:'Bearer '+token,'Content-Type':'application/json'}
@@ -67,7 +71,15 @@ async function upgrade() {
     [user.id+'-goal']:'14400000', [user.id+'-apps']:'{"chrome":900000}',
     [user.id+'-web']:'{"example.org":360000}', [user.id+'-bedtime']:'22:35'
   }
-  await page.evaluate(values=>Object.assign(localStorage,values),settings)
+  await page.waitForFunction(id=>localStorage.getItem(id+'-goal')==='14400000',user.id)
+  await page.evaluate(values=>{
+    for(const [key,value] of Object.entries(values)) {
+      if(!key.endsWith('-goal')) localStorage.setItem(key,value)
+    }
+  },settings)
+  const preferences = async window=>window.evaluate(keys=>Object.fromEntries(
+    keys.map(k=>[k,localStorage.getItem(k)])), Object.keys(settings))
+  assert.deepEqual(await preferences(page),settings)
   const day = new Date(Date.now()-86400000).toLocaleDateString('sv-SE')
   const log = crypto.randomUUID()
   const saved = await fetch(origin+'/api/usage/feeling-log',{
@@ -93,6 +105,7 @@ async function upgrade() {
     console.log('Update control', await page.locator('.tools button').allTextContents())
     throw error
   })
+  assert.deepEqual(await preferences(page),settings)
   console.log('Update downloaded. Requesting restart.')
   const closed = app.waitForEvent('close', {timeout:60000})
   await ready.click({noWaitAfter:true}).catch(err => {
@@ -126,7 +139,7 @@ async function upgrade() {
     const reopened = await _electron.launch({executablePath:path.join(directory,'Takt.exe'),timeout:45000})
     const dashboard = await reopened.firstWindow()
     await dashboard.locator('.dial').first().waitFor()
-    const values = await dashboard.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(settings))
+    const values = await preferences(dashboard)
     assert.deepEqual(values,settings)
     console.log('Verified dashboard, daily goal, app and site limits and bedtime after second launch')
     await reopened.close()
